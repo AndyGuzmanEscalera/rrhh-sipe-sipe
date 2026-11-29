@@ -61,6 +61,24 @@ class _Api extends Fake implements ApiMethod {
 }
 
 void main() {
+  test('La administración usa filtros compatibles con Correspondencia',
+      () async {
+    final api = _Api();
+    final repository =
+        EmployeesAdminRepository(api: EmployeesAdminApi(mainApi: api));
+
+    await EmployeesAdminApi(mainApi: api).list();
+    expect(api.calls.last.$3, {'page': 1, 'page_size': 50, 'is_active': true});
+
+    await repository.list();
+    expect(api.calls.last.$3,
+        {'page': 1, 'page_size': 50, 'include_deleted': true});
+
+    await repository.list(isActive: null);
+    expect(api.calls.last.$3,
+        {'page': 1, 'page_size': 50, 'include_deleted': true});
+  });
+
   test(
       'CRUD y detalle usan exactamente los endpoints compartidos de funcionarios',
       () async {

@@ -56,6 +56,10 @@ class BiometricImportApi {
   Future<Map<String, dynamic>> batch(String id) =>
       _api.get(Endpoints.biometricSyncStatus(id), operation: 'biometric.batch');
 
+  Future<Map<String, dynamic>> synchronizePhotos() =>
+      _api.post(Endpoints.biometricPhotoSync,
+          data: const {}, operation: 'biometric.photos.sync');
+
   /// Marcaciones en bruto para inspección administrativa.
   Future<Map<String, dynamic>> rawRecords({
     String? fromDate,

@@ -36,6 +36,7 @@ class Endpoints {
   static const biometricSyncs = '/rrhh/biometric/syncs';
   static const biometricRecords = '/rrhh/biometric/records';
   static const biometricDevices = '/rrhh/biometric/devices';
+  static const biometricPhotoSync = '/rrhh/biometric/photos/sync';
 
   static const adminEmployees = '/admin/employees';
   static String adminEmployee(String id) => '$adminEmployees/$id';

@@ -194,6 +194,26 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
     );
   }
 
+  Future<void> synchronizePhotos() async {
+    if (state.syncing) return;
+    emit(state.copyWith(syncing: true, generalStatus: GeneralStatus.initial,
+        message: 'Sincronizando fotografías por CI vigente…'));
+    final result = await _repository.synchronizePhotos();
+    if (isClosed) return;
+    result.when(
+      ok: (summary) => emit(state.copyWith(
+          syncing: false,
+          generalStatus: GeneralStatus.success,
+          message: 'Fotografías sincronizadas: ${summary['updated'] ?? 0}. '
+              'Sin CI: ${(summary['without_document'] as List?)?.length ?? 0}. '
+              'Errores: ${(summary['errors'] as List?)?.length ?? 0}.')),
+      err: (failure) {
+        emit(state.copyWith(syncing: false));
+        _error(failure.message);
+      },
+    );
+  }
+
   void _pollSync(String id) {
     _syncTimer?.cancel();
     _syncTimer = Timer(pollInterval, () async {

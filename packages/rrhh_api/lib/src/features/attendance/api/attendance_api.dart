@@ -91,4 +91,17 @@ class AttendanceApi {
   Future<List<Map<String, dynamic>>> specialScheduleHistory(String id) =>
       _api.getList(Endpoints.attendanceSpecialScheduleHistory(id),
           operation: 'attendance.specialSchedule.history');
+
+  // ------------------------------------------------------------------
+  // Activacion y desactivacion de marcaciones individuales
+  // ------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> setRecordActivation(
+          String recordId, bool isActive, {String? reason}) =>
+      _api.put(Endpoints.attendanceRecordActivation(recordId),
+          data: {
+            'is_active': isActive,
+            if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+          },
+          operation: 'attendance.recordActivation');
 }

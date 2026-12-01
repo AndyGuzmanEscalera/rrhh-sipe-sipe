@@ -106,4 +106,14 @@ class AttendanceRepository {
           'specialScheduleHistory',
           () async => List.unmodifiable(
               (await _api.specialScheduleHistory(id)).map(SpecialScheduleAudit.fromJson)));
+
+  /// Activa o desactiva una marcacion. La marca permanece en el RAW.
+  Future<Result<void, Failure>> setRecordActivation(
+    String recordId,
+    bool isActive, {
+    String? reason,
+  }) =>
+      _read(
+          'setRecordActivation',
+          () async => _api.setRecordActivation(recordId, isActive, reason: reason));
 }

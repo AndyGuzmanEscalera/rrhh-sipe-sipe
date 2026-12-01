@@ -22,6 +22,10 @@ class Endpoints {
       '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}/state';
   static String attendanceSpecialScheduleHistory(String id) =>
       '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}/history';
+  // Activacion y desactivacion de marcaciones individuales.
+  static const attendanceRecordActivations = '/rrhh/attendance/record-activations';
+  static String attendanceRecordActivation(String id) =>
+      '$attendanceRecordActivations/${Uri.encodeComponent(id)}';
   static const biometricStatus = '/rrhh/biometric/status';
   static const biometricSync = '/rrhh/biometric/sync';
   static const biometricLatestSync = '/rrhh/biometric/syncs/latest';

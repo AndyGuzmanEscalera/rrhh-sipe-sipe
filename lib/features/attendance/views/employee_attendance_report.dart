@@ -9,6 +9,7 @@ import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 
 import '../models/attendance_presentation.dart';
 import '../widgets/attendance_common.dart';
+import '../widgets/marks_activation_dialog.dart';
 import 'journal_control.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
@@ -312,7 +313,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                     ),
                     const SizedBox(height: 8),
                     _DailyReportTable(
-                        days: visibleDays, singleShift: report.singleShift),
+                        days: visibleDays,
+                        singleShift: report.singleShift,
+                        onMarksChanged: _load),
                     const SizedBox(height: 16),
                     Text('INDICADORES DEL PERÍODO',
                         style: theme.textTheme.labelLarge
@@ -540,39 +543,25 @@ class _EmptyDaysToggle extends StatelessWidget {
 }
 
 class _DailyReportTable extends StatelessWidget {
-  const _DailyReportTable({required this.days, required this.singleShift});
+  const _DailyReportTable({
+    required this.days,
+    required this.singleShift,
+    this.onMarksChanged,
+  });
   final List<ServerAttendanceDay> days;
   final bool singleShift;
+
+  /// Recalcula el informe tras activar o desactivar una marcación.
+  final Future<void> Function()? onMarksChanged;
 
   void _showMarks(BuildContext context, ServerAttendanceDay day) {
     // Solo la hora de cada marcación RAW, en orden cronológico y numerada.
     // No se interpretan como entrada ni salida.
-    final marks = day.records.toList()
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
     showDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
-              title: Text('Marcaciones · ${attendanceDate(day.date)}'),
-              scrollable: true,
-              content: SizedBox(
-                  width: 320,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var index = 0; index < marks.length; index++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: SelectableText('Marcación ${index + 1}: '
-                              '${DateFormat('HH:mm:ss').format(marks[index].timestamp)}'),
-                        ),
-                    ],
-                  )),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cerrar'))
-              ],
+        builder: (context) => MarksActivationDialog(
+              day: day,
+              onChanged: onMarksChanged ?? () async {},
             ));
   }
 

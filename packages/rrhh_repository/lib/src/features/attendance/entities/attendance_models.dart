@@ -241,6 +241,7 @@ class ServerAttendanceDay {
         records = List.unmodifiable(
             _rows(j['original_records']).map(AttendanceMark.fromJson).toList()
               ..sort((a, b) => a.timestamp.compareTo(b.timestamp))),
+        excludedRecordIds = List.unmodifiable(_strings(j['excluded_record_ids'])),
         incidents = List.unmodifiable(
             _rows(j['incidents']).map(ServerAttendanceIncident.fromJson)),
         suggestions = List.unmodifiable(
@@ -258,6 +259,8 @@ class ServerAttendanceDay {
       nonEvaluableMinutes,
       overtimeMinutes;
   final List<AttendanceMark> records;
+  /// Marcas desactivadas por el usuario: siguen visibles, pero no se evaluan.
+  final List<String> excludedRecordIds;
   final List<ServerAttendanceIncident> incidents;
   final List<ServerAttendanceSuggestion> suggestions;
   final List<String> pending;

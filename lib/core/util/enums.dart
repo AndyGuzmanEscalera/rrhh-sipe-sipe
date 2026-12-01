@@ -9,4 +9,5 @@ enum MenuEnum {
   employees,
   reports,
   settings,
+  institutionalCalendar,
 }

@@ -54,4 +54,41 @@ class AttendanceApi {
           method: 'GET',
           queryParameters: {'date_from': from, 'date_to': to, ...evaluation},
           operation: 'attendance.reportRange');
+
+  // ------------------------------------------------------------------
+  // Calendario institucional (jornadas especiales por fecha)
+  // ------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> specialSchedules({
+    String? from,
+    String? to,
+    bool? active,
+  }) =>
+      _api.getList(Endpoints.attendanceSpecialSchedules,
+          queryParameters: {
+            if (from != null) 'date_from': from,
+            if (to != null) 'date_to': to,
+            if (active != null) 'active': active,
+          },
+          operation: 'attendance.specialSchedules');
+
+  Future<Map<String, dynamic>> createSpecialSchedule(
+          Map<String, Object?> values) =>
+      _api.post(Endpoints.attendanceSpecialSchedules,
+          data: values, operation: 'attendance.specialSchedule.create');
+
+  Future<Map<String, dynamic>> updateSpecialSchedule(
+          String id, Map<String, Object?> values) =>
+      _api.put(Endpoints.attendanceSpecialSchedule(id),
+          data: values, operation: 'attendance.specialSchedule.update');
+
+  Future<Map<String, dynamic>> setSpecialScheduleActive(
+          String id, bool isActive) =>
+      _api.post(Endpoints.attendanceSpecialScheduleState(id),
+          data: {'is_active': isActive},
+          operation: 'attendance.specialSchedule.state');
+
+  Future<List<Map<String, dynamic>>> specialScheduleHistory(String id) =>
+      _api.getList(Endpoints.attendanceSpecialScheduleHistory(id),
+          operation: 'attendance.specialSchedule.history');
 }

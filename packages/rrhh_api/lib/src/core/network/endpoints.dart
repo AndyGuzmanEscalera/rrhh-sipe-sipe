@@ -14,6 +14,14 @@ class Endpoints {
   static const attendanceGenerate = '/rrhh/attendance/generate';
   static String attendanceReport(String id) =>
       '/rrhh/attendance/employees/${Uri.encodeComponent(id)}/report';
+  // Calendario institucional: jornadas especiales por fecha.
+  static const attendanceSpecialSchedules = '/rrhh/attendance/special-schedules';
+  static String attendanceSpecialSchedule(String id) =>
+      '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}';
+  static String attendanceSpecialScheduleState(String id) =>
+      '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}/state';
+  static String attendanceSpecialScheduleHistory(String id) =>
+      '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}/history';
   static const biometricStatus = '/rrhh/biometric/status';
   static const biometricSync = '/rrhh/biometric/sync';
   static const biometricLatestSync = '/rrhh/biometric/syncs/latest';

@@ -10,6 +10,7 @@ import '../features/biometric_import/cubit/biometric_import_cubit.dart';
 import '../features/biometric_import/data/biometric_file_picker.dart';
 import '../features/attendance/cubit/attendance_cubit.dart';
 import '../features/attendance/cubit/attendance_report_cubit.dart';
+import '../features/special_schedules/cubit/special_schedules_cubit.dart';
 
 final getIt = GetIt.instance;
 
@@ -18,6 +19,8 @@ void registerCubits() {
       () => AttendanceCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<AttendanceReportCubit>(
       () => AttendanceReportCubit(getIt<AttendanceRepository>()));
+  getIt.registerFactory<SpecialSchedulesCubit>(
+      () => SpecialSchedulesCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<EmployeesCubit>(
       () => EmployeesCubit(getIt<EmployeesAdminRepository>()));
   getIt.registerFactory<UpsertEmployeesCubit>(() => UpsertEmployeesCubit(

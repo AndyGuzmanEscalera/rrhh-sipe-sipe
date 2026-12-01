@@ -63,4 +63,47 @@ class AttendanceRepository {
           'reportRange',
           () async => AttendanceReport.fromJson(
               await _api.reportRange(employeeId: id, from: from, to: to, evaluation: evaluation)));
+
+  // ------------------------------------------------------------------
+  // Calendario institucional (jornadas especiales por fecha)
+  // ------------------------------------------------------------------
+
+  Future<Result<List<SpecialSchedule>, Failure>> specialSchedules({
+    String? from,
+    String? to,
+    bool? active,
+  }) =>
+      _read(
+          'specialSchedules',
+          () async => List.unmodifiable((await _api.specialSchedules(
+                  from: from, to: to, active: active))
+              .map(SpecialSchedule.fromJson)));
+
+  Future<Result<SpecialSchedule, Failure>> createSpecialSchedule(
+          Map<String, Object?> values) =>
+      _read(
+          'createSpecialSchedule',
+          () async =>
+              SpecialSchedule.fromJson(await _api.createSpecialSchedule(values)));
+
+  Future<Result<SpecialSchedule, Failure>> updateSpecialSchedule(
+          String id, Map<String, Object?> values) =>
+      _read(
+          'updateSpecialSchedule',
+          () async => SpecialSchedule.fromJson(
+              await _api.updateSpecialSchedule(id, values)));
+
+  Future<Result<SpecialSchedule, Failure>> setSpecialScheduleActive(
+          String id, bool isActive) =>
+      _read(
+          'setSpecialScheduleActive',
+          () async => SpecialSchedule.fromJson(
+              await _api.setSpecialScheduleActive(id, isActive)));
+
+  Future<Result<List<SpecialScheduleAudit>, Failure>> specialScheduleHistory(
+          String id) =>
+      _read(
+          'specialScheduleHistory',
+          () async => List.unmodifiable(
+              (await _api.specialScheduleHistory(id)).map(SpecialScheduleAudit.fromJson)));
 }

@@ -7,6 +7,7 @@ import 'package:rrhh_sipe_sipe/features/employees/views/employees_page.dart';
 import 'package:rrhh_sipe_sipe/features/reports/views/reports_page.dart';
 import 'package:rrhh_sipe_sipe/features/settings/views/settings_page.dart';
 import 'package:rrhh_sipe_sipe/features/dashboard/views/dashboard_page.dart';
+import 'package:rrhh_sipe_sipe/features/special_schedules/views/special_schedules_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
@@ -172,5 +173,6 @@ class _ContentArea extends StatelessWidget {
         MenuEnum.employees => const EmployeesPage(),
         MenuEnum.reports => const ReportsPage(),
         MenuEnum.settings => const SettingsPage(),
+        MenuEnum.institutionalCalendar => const SpecialSchedulesPage(),
       };
 }

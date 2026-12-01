@@ -314,3 +314,54 @@ class AttendanceReport {
   final List<ServerAttendanceDay> days;
   final List<ServerAttendanceCalendarDay> calendar;
 }
+
+/// Jornada institucional (calendario institucional) para una fecha.
+class SpecialSchedule {
+  SpecialSchedule.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        date = DateTime.parse(j['date'] as String),
+        reason = j['reason'] as String,
+        shiftType = j['shift_type'] as String,
+        entryTime = j['entry_time'] as String,
+        exitTime = j['exit_time'] as String,
+        secondEntryTime = j['second_entry_time'] as String?,
+        secondExitTime = j['second_exit_time'] as String?,
+        isActive = j['is_active'] == true,
+        createdAt = _date(j['created_at']),
+        updatedAt = _date(j['updated_at']);
+  final String id;
+  final DateTime date;
+  final String reason;
+  final String shiftType;
+  final String entryTime;
+  final String exitTime;
+  final String? secondEntryTime;
+  final String? secondExitTime;
+  final bool isActive;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  bool get isSplit => shiftType == 'split';
+
+  /// Horario visible: un turno o dos, según la jornada institucional.
+  String get scheduleLabel {
+    if (!isSplit) return '$entryTime - $exitTime';
+    return '$entryTime - $exitTime / $secondEntryTime - $secondExitTime';
+  }
+}
+
+/// Cambio registrado sobre una jornada institucional.
+class SpecialScheduleAudit {
+  SpecialScheduleAudit.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        action = j['action'] as String,
+        actorUserId = j['actor_user_id_external'] as String?,
+        detail = Map.unmodifiable(
+            Map<String, dynamic>.from((j['detail'] as Map?) ?? const {})),
+        createdAt = _date(j['created_at']);
+  final String id;
+  final String action;
+  final String? actorUserId;
+  final Map<String, dynamic> detail;
+  final DateTime? createdAt;
+}

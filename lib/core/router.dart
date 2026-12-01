@@ -2,6 +2,7 @@ import 'package:rrhh_sipe_sipe/features/home/side_menu/cubit/side_menu_cubit.dar
 import 'package:rrhh_sipe_sipe/features/home/side_menu/helpers/menu_options.dart';
 import 'package:rrhh_sipe_sipe/features/biometric_import/cubit/biometric_import_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/attendance/cubit/attendance_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/special_schedules/cubit/special_schedules_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/core/presentation/screens/error_screen.dart';
@@ -138,6 +139,7 @@ class _ProtectedHomePageState extends State<_ProtectedHomePage> {
         BlocProvider.value(value: _menu),
         BlocProvider(create: (_) => sl<BiometricImportCubit>()),
         BlocProvider(create: (_) => sl<AttendanceCubit>()),
+        BlocProvider(create: (_) => sl<SpecialSchedulesCubit>()),
       ],
       child: MainScreenPage(attendanceEmployeeId: widget.employeeId),
     );

@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:rrhh_repository/rrhh_repository.dart';
+
+/// Datos capturados en el diálogo de jornada institucional.
+class SpecialScheduleFormData {
+  const SpecialScheduleFormData({
+    required this.date,
+    required this.reason,
+    required this.split,
+    required this.entryTime,
+    required this.exitTime,
+    this.secondEntryTime,
+    this.secondExitTime,
+  });
+
+  final DateTime date;
+  final String reason;
+  final bool split;
+  final String entryTime;
+  final String exitTime;
+  final String? secondEntryTime;
+  final String? secondExitTime;
+}
+
+/// Abre el diálogo de alta/edición de una jornada institucional.
+/// Devuelve null si el usuario cancela.
+Future<SpecialScheduleFormData?> showSpecialScheduleForm(
+  BuildContext context, {
+  SpecialSchedule? current,
+}) =>
+    showDialog<SpecialScheduleFormData>(
+      context: context,
+      builder: (context) =>
+          SpecialScheduleFormDialog(current: current),
+    );
+
+class SpecialScheduleFormDialog extends StatefulWidget {
+  const SpecialScheduleFormDialog({this.current, super.key});
+
+  final SpecialSchedule? current;
+
+  @override
+  State<SpecialScheduleFormDialog> createState() =>
+      _SpecialScheduleFormDialogState();
+}
+
+class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late DateTime _date;
+  late TextEditingController _reason;
+  late TextEditingController _entry;
+  late TextEditingController _exit;
+  late TextEditingController _secondEntry;
+  late TextEditingController _secondExit;
+  bool _split = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.current;
+    _date = current?.date ?? DateTime.now();
+    _reason = TextEditingController(text: current?.reason ?? '');
+    _entry = TextEditingController(text: current?.entryTime ?? '08:00');
+    _exit = TextEditingController(text: current?.exitTime ?? '18:00');
+    _secondEntry =
+        TextEditingController(text: current?.secondEntryTime ?? '14:00');
+    _secondExit =
+        TextEditingController(text: current?.secondExitTime ?? '18:00');
+    _split = current?.isSplit ?? false;
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    _entry.dispose();
+    _exit.dispose();
+    _secondEntry.dispose();
+    _secondExit.dispose();
+    super.dispose();
+  }
+
+  String? _validateTime(String? value, String label) {
+    final text = (value ?? '').trim();
+    if (!RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(text)) {
+      return 'Ingrese la $label en formato HH:mm.';
+    }
+    return null;
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final entry = _entry.text.trim();
+    final exit = _exit.text.trim();
+    final secondEntry = _split ? _secondEntry.text.trim() : null;
+    final secondExit = _split ? _secondExit.text.trim() : null;
+    if (entry.compareTo(exit) >= 0) {
+      _showError('La salida debe ser posterior al ingreso.');
+      return;
+    }
+    if (_split) {
+      if (secondEntry!.compareTo(exit) <= 0) {
+        _showError('El segundo ingreso debe ser posterior a la salida.');
+        return;
+      }
+      if (secondExit!.compareTo(secondEntry) <= 0) {
+        _showError('La segunda salida debe ser posterior al segundo ingreso.');
+        return;
+      }
+    }
+    Navigator.pop(
+      context,
+      SpecialScheduleFormData(
+        date: _date,
+        reason: _reason.text.trim(),
+        split: _split,
+        entryTime: entry,
+        exitTime: exit,
+        secondEntryTime: secondEntry,
+        secondExitTime: secondExit,
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.current == null
+          ? 'Nueva jornada institucional'
+          : 'Editar jornada institucional'),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Fecha'),
+                  subtitle: Text(
+                    '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+                  ),
+                  trailing: const Icon(Icons.calendar_today_outlined,
+                      size: 18),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _date,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null) setState(() => _date = picked);
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _reason,
+                  maxLength: 300,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo',
+                    helperText:
+                        'Motivo institucional de la jornada especial (obligatorio)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'El motivo es obligatorio.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                        value: false, label: Text('Un turno')),
+                    ButtonSegment(value: true, label: Text('Dos turnos')),
+                  ],
+                  selected: {_split},
+                  onSelectionChanged: (values) =>
+                      setState(() => _split = values.first),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _entry,
+                      decoration: const InputDecoration(
+                        labelText: 'Ingreso',
+                        hintText: 'HH:mm',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) => _validateTime(value, 'hora de ingreso'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _exit,
+                      decoration: const InputDecoration(
+                        labelText: 'Salida',
+                        hintText: 'HH:mm',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) => _validateTime(value, 'hora de salida'),
+                    ),
+                  ),
+                ]),
+                if (_split) ...[
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _secondEntry,
+                        decoration: const InputDecoration(
+                          labelText: 'Segundo ingreso',
+                          hintText: 'HH:mm',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) =>
+                            _validateTime(value, 'hora de segundo ingreso'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _secondExit,
+                        decoration: const InputDecoration(
+                          labelText: 'Segunda salida',
+                          hintText: 'HH:mm',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) =>
+                            _validateTime(value, 'hora de segunda salida'),
+                      ),
+                    ),
+                  ]),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Guardar')),
+      ],
+    );
+  }
+}

@@ -107,6 +107,28 @@ class AttendanceRepository {
           () async => List.unmodifiable(
               (await _api.specialScheduleHistory(id)).map(SpecialScheduleAudit.fromJson)));
 
+  static String _moment(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}T${value.hour.toString().padLeft(2, '0')}:'
+      '${value.minute.toString().padLeft(2, '0')}';
+
+  /// Jornada de varios días: un único bloque de trabajo evaluado por intervalo.
+  Future<Result<AttendanceReport, Failure>> reportInterval(
+    String id,
+    DateTime start,
+    DateTime end, {
+    int startTolerance = 5,
+    int endTolerance = 5,
+  }) =>
+      _read(
+          'reportInterval',
+          () async => AttendanceReport.fromJson(await _api.reportInterval(
+              employeeId: id,
+              start: _moment(start),
+              end: _moment(end),
+              startTolerance: startTolerance,
+              endTolerance: endTolerance)));
+
   /// Activa o desactiva una marcacion. La marca permanece en el RAW.
   Future<Result<void, Failure>> setRecordActivation(
     String recordId,

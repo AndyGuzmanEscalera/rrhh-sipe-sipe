@@ -55,6 +55,24 @@ class AttendanceApi {
           queryParameters: {'date_from': from, 'date_to': to, ...evaluation},
           operation: 'attendance.reportRange');
 
+  /// Jornada de varios días: un único bloque de trabajo por intervalo.
+  Future<Map<String, dynamic>> reportInterval({
+    required String employeeId,
+    required String start,
+    required String end,
+    int startTolerance = 5,
+    int endTolerance = 5,
+  }) =>
+      _api.requestWithoutBodyLogging(Endpoints.attendanceReport(employeeId),
+          method: 'GET',
+          queryParameters: {
+            'interval_start': start,
+            'interval_end': end,
+            'morning_start_tolerance': startTolerance,
+            'afternoon_end_tolerance': endTolerance,
+          },
+          operation: 'attendance.reportInterval');
+
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
   // ------------------------------------------------------------------

@@ -30,6 +30,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
   bool _singleShift = false;
+  // Jornada de varios días: un único bloque de trabajo con fecha y hora de
+  // inicio y de fin, que puede cruzar la medianoche.
+  bool _multiDay = false;
+  late DateTime _intervalStart;
+  late DateTime _intervalEnd;
   final _tolerances = List<int>.filled(4, 5);
   final _times = [
     const TimeOfDay(hour: 8, minute: 0),
@@ -44,12 +49,15 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final now = DateTime.now();
     _from = DateTime(now.year, now.month);
     _to = DateTime(now.year, now.month + 1, 0);
+    _intervalStart = DateTime(now.year, now.month, now.day, 8);
+    _intervalEnd = DateTime(now.year, now.month, now.day, 18);
     _load();
   }
 
   Future<void> _load() async {
     if (_loading) return;
     setState(() => _error = null);
+    if (_multiDay) return _loadInterval();
     final days = DateTime.utc(_to.year, _to.month, _to.day)
         .difference(DateTime.utc(_from.year, _from.month, _from.day))
         .inDays;
@@ -103,8 +111,81 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     });
   }
 
-  Future<void> _pickRange() async {
-    final value = await showDateRangePicker(
+  /// Informe de una jornada de varios días: se evalúa como un solo bloque.
+  Future<void> _loadInterval() async {
+    if (!_intervalEnd.isAfter(_intervalStart)) {
+      setState(() => _error =
+          'La hora de fin de la jornada debe ser posterior a la de inicio.');
+      return;
+    }
+    if (_intervalEnd.difference(_intervalStart).inDays > 31) {
+      setState(() => _error =
+          'La jornada de varios días no puede superar 31 días.');
+      return;
+    }
+    if (_tolerances[0] < 0 || _tolerances[3] < 0) {
+      setState(
+          () => _error = 'Las tolerancias deben ser enteros no negativos.');
+      return;
+    }
+    setState(() => _loading = true);
+    final response = await sl<AttendanceRepository>().reportInterval(
+        widget.employeeId, _intervalStart, _intervalEnd,
+        startTolerance: _tolerances[0], endTolerance: _tolerances[3]);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      response.when(
+          ok: (value) => _report = value,
+          err: (failure) => _error = failure.message);
+    });
+  }
+
+  Future<void> _pickIntervalStart() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _intervalStart,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      locale: const Locale('es', 'BO'),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_intervalStart),
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!),
+    );
+    if (!mounted) return;
+    setState(() => _intervalStart = DateTime(
+        date.year, date.month, date.day, time?.hour ?? _intervalStart.hour,
+        time?.minute ?? _intervalStart.minute));
+  }
+
+  Future<void> _pickIntervalEnd() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _intervalEnd,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      locale: const Locale('es', 'BO'),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_intervalEnd),
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!),
+    );
+    if (!mounted) return;
+    setState(() => _intervalEnd = DateTime(
+        date.year, date.month, date.day, time?.hour ?? _intervalEnd.hour,
+        time?.minute ?? _intervalEnd.minute));
+  }
+
+  Future<void> _pickRange() async {    final value = await showDateRangePicker(
         context: context,
         initialDateRange: DateTimeRange(start: _from, end: _to),
         firstDate: DateTime(1901),
@@ -225,58 +306,109 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         SizedBox(
-                          width: periodWidth,
-                          child: InkWell(
-                            key: const ValueKey('attendance-date-range'),
-                            onTap: _loading ? null : _pickRange,
-                            child: InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Periodo de consulta',
-                                prefixIcon: Icon(Icons.date_range, size: 19),
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 9),
-                              ),
-                              child: Text(
-                                '${DateFormat('dd/MM/yyyy', 'es_BO').format(_from)} — '
-                                '${DateFormat('dd/MM/yyyy', 'es_BO').format(_to)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: width < 600 ? width : 180,
+                          width: width < 600 ? width : 230,
                           child: Row(children: [
                             Checkbox(
-                              key: const ValueKey('single-shift-toggle'),
-                              value: _singleShift,
+                              key: const ValueKey('multi-day-toggle'),
+                              value: _multiDay,
                               visualDensity: VisualDensity.compact,
                               onChanged: _loading
                                   ? null
-                                  : (value) => setState(
-                                      () => _singleShift = value ?? false),
+                                  : (value) => setState(() {
+                                        _multiDay = value ?? false;
+                                        _error = null;
+                                      }),
                             ),
-                            const Expanded(child: Text('Una sola jornada')),
+                            const Expanded(
+                                child: Text('Jornada de varios días')),
                           ]),
                         ),
-                        for (final (label, indexes) in groups)
+                        if (_multiDay) ...[
                           SizedBox(
-                            width: groupWidth,
+                            width: width < 600 ? width : 230,
+                            child: _MomentField(
+                              label: 'Inicio de la jornada',
+                              value: _intervalStart,
+                              onTap: _pickIntervalStart,
+                            ),
+                          ),
+                          SizedBox(
+                            width: width < 600 ? width : 230,
+                            child: _MomentField(
+                              label: 'Fin de la jornada',
+                              value: _intervalEnd,
+                              onTap: _pickIntervalEnd,
+                            ),
+                          ),
+                          SizedBox(
+                            width: width < 600 ? width : 300,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(label.toUpperCase(),
+                                Text('TOLERANCIAS',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                         fontWeight: FontWeight.w700,
                                         color: theme.colorScheme.primary)),
                                 const SizedBox(height: 3),
-                                _scheduleControls(indexes),
+                                _scheduleControls(const [0, 3]),
                               ],
                             ),
                           ),
+                        ] else ...[
+                          SizedBox(
+                            width: periodWidth,
+                            child: InkWell(
+                              key: const ValueKey('attendance-date-range'),
+                              onTap: _loading ? null : _pickRange,
+                              child: InputDecorator(
+                                decoration: const InputDecoration(
+                                  labelText: 'Periodo de consulta',
+                                  prefixIcon: Icon(Icons.date_range, size: 19),
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 9),
+                                ),
+                                child: Text(
+                                  '${DateFormat('dd/MM/yyyy', 'es_BO').format(_from)} — '
+                                  '${DateFormat('dd/MM/yyyy', 'es_BO').format(_to)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: width < 600 ? width : 180,
+                            child: Row(children: [
+                              Checkbox(
+                                key: const ValueKey('single-shift-toggle'),
+                                value: _singleShift,
+                                visualDensity: VisualDensity.compact,
+                                onChanged: _loading
+                                    ? null
+                                    : (value) => setState(
+                                        () => _singleShift = value ?? false),
+                              ),
+                              const Expanded(child: Text('Una sola jornada')),
+                            ]),
+                          ),
+                          for (final (label, indexes) in groups)
+                            SizedBox(
+                              width: groupWidth,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(label.toUpperCase(),
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.primary)),
+                                  const SizedBox(height: 3),
+                                  _scheduleControls(indexes),
+                                ],
+                              ),
+                            ),
+                        ],
                         SizedBox(
                           width: width < 600 ? width : 132,
                           child: FilledButton.icon(
@@ -315,6 +447,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                     _DailyReportTable(
                         days: visibleDays,
                         singleShift: report.singleShift,
+                        multiDay: _multiDay,
                         onMarksChanged: _load),
                     const SizedBox(height: 16),
                     Text('INDICADORES DEL PERÍODO',
@@ -546,10 +679,12 @@ class _DailyReportTable extends StatelessWidget {
   const _DailyReportTable({
     required this.days,
     required this.singleShift,
+    this.multiDay = false,
     this.onMarksChanged,
   });
   final List<ServerAttendanceDay> days;
   final bool singleShift;
+  final bool multiDay;
 
   /// Recalcula el informe tras activar o desactivar una marcación.
   final Future<void> Function()? onMarksChanged;
@@ -610,7 +745,7 @@ class _DailyReportTable extends StatelessWidget {
                     numeric: title.endsWith('(min)'),
                     label: SizedBox(
                       width: switch (title) {
-                        'Fecha' => 82,
+                        'Fecha' => multiDay ? 210 : 82,
                         'Entrada' || 'Salida' => 100,
                         'Entrada 1ra jornada' ||
                         'Salida 1ra jornada' ||
@@ -630,7 +765,10 @@ class _DailyReportTable extends StatelessWidget {
               rows: [
                 for (final day in days)
                   DataRow(cells: [
-                    DataCell(Text(attendanceDate(day.date))),
+                    DataCell(Text(multiDay && day.expectedTimes.length >= 2
+                        ? '${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.first)}'
+                            ' — ${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.last)}'
+                        : attendanceDate(day.date))),
                     for (final stamp in singleShift
                         ? [day.morningEntry, day.finalExit]
                         : [
@@ -672,4 +810,37 @@ class _DailyReportTable extends StatelessWidget {
           ),
         );
       });
+}
+
+/// Campo de fecha y hora para la jornada de varios días.
+class _MomentField extends StatelessWidget {
+  const _MomentField({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final DateTime value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: const Icon(Icons.schedule_outlined, size: 19),
+            border: const OutlineInputBorder(),
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          ),
+          child: Text(
+            DateFormat('dd/MM/yyyy HH:mm').format(value),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
 }

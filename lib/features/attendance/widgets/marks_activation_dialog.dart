@@ -40,8 +40,21 @@ class _MarksActivationDialogState extends State<MarksActivationDialog> {
     }
   }
 
-  bool get _canEdit => hasPermission(
-      context.watch<AppSessionCubit>().state.userSession, Permissions.attendanceManage);
+  /// El control de activacion exige permiso de gestion; el servidor vuelve a
+  /// validarlo. Sin contexto de sesion disponible el control se oculta.
+  bool get _canEdit {
+    UserSession? session;
+    try {
+      session = context.read<AppSessionCubit>().state.userSession;
+    } catch (_) {
+      try {
+        session = sl<AppSessionCubit>().state.userSession;
+      } catch (_) {
+        session = null;
+      }
+    }
+    return hasPermission(session, Permissions.attendanceManage);
+  }
 
   Future<void> _toggle(AttendanceMark mark) async {
     if (_pending.contains(mark.recordId)) return;

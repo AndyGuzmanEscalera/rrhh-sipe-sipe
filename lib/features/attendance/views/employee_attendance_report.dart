@@ -6,6 +6,7 @@ import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 
 import '../models/attendance_presentation.dart';
 import '../widgets/attendance_common.dart';
@@ -277,6 +278,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   _ReportHeading(period: report?.period),
                   const Divider(height: 18),
                   if (employee != null) ...[
+                    EmployeePhotoAvatar(employeeId: widget.employeeId, name: employee.name, radius: 30),
+                    const SizedBox(height: 8),
                     _ReportFields(fields: [
                       ('Funcionario', employee.name),
                       ('CI', employee.document ?? '—'),

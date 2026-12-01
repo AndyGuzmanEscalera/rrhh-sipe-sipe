@@ -6,6 +6,7 @@ import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import '../widgets/attendance_common.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 import 'employee_attendance_report.dart';
 
 class AttendancePage extends StatelessWidget {
@@ -223,13 +224,7 @@ class _AttendanceEmployeeRow extends StatelessWidget {
             ? employee.unitName!.trim()
             : 'Sin unidad asignada';
         final employeeBlock = Row(children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: theme.colorScheme.primaryContainer,
-            foregroundColor: theme.colorScheme.onPrimaryContainer,
-            child: Text(_initials,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
+          EmployeePhotoAvatar(employeeId: employee.id, name: employee.fullName),
           const SizedBox(width: 10),
           Expanded(
               child: Column(

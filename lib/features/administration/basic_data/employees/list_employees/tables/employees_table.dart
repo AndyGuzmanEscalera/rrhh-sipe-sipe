@@ -2,6 +2,7 @@ import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/data_grid/app_data_grid_cell_type.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/data_grid/app_data_grid_column.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/data_grid/app_status_badge.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 
 List<AppDataGridColumn<EmployeeAdmin>> employeesTableColumns() {
   return [
@@ -9,6 +10,11 @@ List<AppDataGridColumn<EmployeeAdmin>> employeesTableColumns() {
       key: 'name',
       label: 'Funcionario',
       value: (item) => item.fullName,
+      cellBuilder: (context, item, value) => Row(children: [
+        EmployeePhotoAvatar(employeeId: item.id, name: item.fullName),
+        const SizedBox(width: 8),
+        Expanded(child: Text(item.fullName, overflow: TextOverflow.ellipsis)),
+      ]),
       mobilePrimary: true,
       mobilePriority: 1,
     ),

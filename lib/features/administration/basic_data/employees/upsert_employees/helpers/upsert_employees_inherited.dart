@@ -21,6 +21,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
   final phone = ControllerFieldPro();
   final unit = ControllerFieldDropdown<String>();
   final position = ControllerFieldDropdown<String>();
+  final contractType = ControllerFieldDropdown<String>();
 
   static UpsertEmployeesInherited of(BuildContext context) {
     final result =
@@ -53,6 +54,13 @@ class UpsertEmployeesInherited extends InheritedWidget {
         ),
       );
     }
+    if (entity.contractType != null) {
+      contractType.setDefaultValue(FormOption<String>(
+        id: entity.contractType!.hashCode,
+        text: entity.contractType!,
+        value: entity.contractType!,
+      ));
+    }
   }
 
   ResultValidate valid() {
@@ -75,6 +83,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
     phone.textEditingController.clear();
     unit.clear();
     position.clear();
+    contractType.clear();
   }
 
   void dispose() {
@@ -85,6 +94,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
     phone.dispose();
     unit.dispose();
     position.dispose();
+    contractType.dispose();
   }
 
   @override

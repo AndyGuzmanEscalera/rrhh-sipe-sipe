@@ -113,6 +113,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     required String positionId,
     String? email,
     String? phone,
+    String? contractType,
   }) async {
     if (isClosed || state.generalStatus == GeneralStatus.loading) return;
     emit(
@@ -133,6 +134,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         positionId: positionId,
         email: _optional(email),
         phone: _optional(phone),
+        contractType: _optional(contractType),
       ),
     );
 
@@ -175,6 +177,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     required String positionId,
     String? email,
     String? phone,
+    String? contractType,
   }) async {
     if (isClosed || state.generalStatus == GeneralStatus.loading) return;
     emit(
@@ -196,6 +199,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         positionId: positionId,
         email: _optional(email),
         phone: _optional(phone),
+        contractType: _optional(contractType),
       ),
     );
 

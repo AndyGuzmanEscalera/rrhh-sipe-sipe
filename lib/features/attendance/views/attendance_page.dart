@@ -34,6 +34,7 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   static const _sourcePageSize = 100;
   final List<EmployeeAdmin> _employees = [];
   String _query = '';
+  String? _contractType;
   String? _error;
   int _request = 0;
   int _page = 1;
@@ -118,9 +119,14 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final query = _normalize(_query);
-    final filtered = query.isEmpty
+    final filtered = (query.isEmpty
         ? _employees
-        : _employees.where((item) => _matches(item, query)).toList();
+        : _employees.where((item) => _matches(item, query)).toList())
+        .where((item) => _contractType == null ||
+            (_contractType == 'UNSPECIFIED'
+                ? item.contractType == null
+                : item.contractType == _contractType))
+        .toList();
     final pages = (filtered.length / _pageSize).ceil();
     final current = pages == 0 ? 1 : _page.clamp(1, pages);
     final visible = filtered.skip((current - 1) * _pageSize).take(_pageSize);
@@ -135,6 +141,19 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
           hintText: 'Nombre, apellidos, CI, cargo o unidad',
           prefixIcon: Icon(Icons.search),
         ),
+      ),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<String?>(
+        value: _contractType,
+        decoration: const InputDecoration(labelText: 'Tipo de contrato'),
+        items: const [
+          DropdownMenuItem(value: null, child: Text('Todos')),
+          DropdownMenuItem(value: 'PLANTA', child: Text('Planta')),
+          DropdownMenuItem(value: 'CONSULTOR', child: Text('Consultor')),
+          DropdownMenuItem(value: 'EVENTUAL', child: Text('Eventual')),
+          DropdownMenuItem(value: 'UNSPECIFIED', child: Text('Sin especificar')),
+        ],
+        onChanged: (value) => setState(() { _contractType = value; _page = 1; }),
       ),
       const SizedBox(height: 10),
       if (_loading)

@@ -62,6 +62,19 @@ class EmployeesBody extends StatelessWidget {
           const SizedBox(height: 20),
           AdminActiveFilter(onChanged: cubit.filterActive),
           const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            value: cubit.contractTypeFilter,
+            decoration: const InputDecoration(labelText: 'Tipo de contrato'),
+            items: const [
+              DropdownMenuItem(value: null, child: Text('Todos')),
+              DropdownMenuItem(value: 'PLANTA', child: Text('Planta')),
+              DropdownMenuItem(value: 'CONSULTOR', child: Text('Consultor')),
+              DropdownMenuItem(value: 'EVENTUAL', child: Text('Eventual')),
+              DropdownMenuItem(value: 'UNSPECIFIED', child: Text('Sin especificar')),
+            ],
+            onChanged: cubit.filterContractType,
+          ),
+          const SizedBox(height: 12),
           BlocBuilder<EmployeesCubit, EmployeesState>(
             builder: (context, state) {
               final isLoading = state.generalStatus == GeneralStatus.loading &&

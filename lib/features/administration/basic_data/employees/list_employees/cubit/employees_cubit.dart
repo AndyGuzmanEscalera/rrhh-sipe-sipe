@@ -17,10 +17,18 @@ class EmployeesCubit extends Cubit<EmployeesState> {
   Timer? _searchDebounce;
   int _listRequest = 0;
   bool? _activeFilter = true;
+  String? _contractTypeFilter;
   bool? get activeFilter => _activeFilter;
+  String? get contractTypeFilter => _contractTypeFilter;
 
   Future<void> filterActive(bool? isActive) async {
     _activeFilter = isActive;
+    _searchDebounce?.cancel();
+    await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
+  }
+
+  Future<void> filterContractType(String? contractType) async {
+    _contractTypeFilter = contractType;
     _searchDebounce?.cancel();
     await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
   }
@@ -154,6 +162,8 @@ class EmployeesCubit extends Cubit<EmployeesState> {
       pageSize: pageSize,
       search: search.isEmpty ? null : search,
       isActive: _activeFilter,
+      contractType: _contractTypeFilter == 'UNSPECIFIED' ? null : _contractTypeFilter,
+      contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
     );
 
     if (isClosed || request != _listRequest) return;

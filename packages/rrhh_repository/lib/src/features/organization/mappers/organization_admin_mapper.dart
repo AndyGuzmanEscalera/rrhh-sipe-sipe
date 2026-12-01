@@ -78,6 +78,7 @@ extension EmployeeAdminResponseMapper on EmployeeAdminResponse {
         unitName: unitName,
         positionId: positionId,
         positionName: positionName,
+        contractType: contractType,
         isActive: isActive,
         createdAt: createdAt,
         updatedAt: updatedAt,
@@ -91,6 +92,7 @@ extension EmployeeInputMapper on EmployeeInput {
         documentNumber: documentNumber,
         email: email,
         phone: phone,
+        contractType: contractType,
         unitId: unitId,
         positionId: positionId,
       );
@@ -101,6 +103,7 @@ extension EmployeeInputMapper on EmployeeInput {
         documentNumber: documentNumber,
         email: email,
         phone: phone,
+        contractType: contractType,
         unitId: unitId,
         positionId: positionId,
       );

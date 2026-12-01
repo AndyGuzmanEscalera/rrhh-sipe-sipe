@@ -13,6 +13,7 @@ class EmployeeAdminResponse {
     this.unitName,
     this.positionId,
     this.positionName,
+    this.contractType,
     this.createdByUserId,
     this.updatedByUserId,
   });
@@ -29,6 +30,7 @@ class EmployeeAdminResponse {
       unitName: json['unit_name'] as String?,
       positionId: json['position_id'] as String?,
       positionName: json['position_name'] as String?,
+      contractType: json['contract_type'] as String?,
       isActive: json['is_active'] as bool? ?? true,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -47,6 +49,7 @@ class EmployeeAdminResponse {
   final String? unitName;
   final String? positionId;
   final String? positionName;
+  final String? contractType;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -63,6 +66,7 @@ class CreateEmployeeRequest {
     required this.positionId,
     this.email,
     this.phone,
+    this.contractType,
   });
 
   final String firstName;
@@ -70,6 +74,7 @@ class CreateEmployeeRequest {
   final String documentNumber;
   final String? email;
   final String? phone;
+  final String? contractType;
   final String unitId;
   final String positionId;
 
@@ -79,6 +84,7 @@ class CreateEmployeeRequest {
         'document_number': documentNumber,
         if (email != null) 'email': email,
         if (phone != null) 'phone': phone,
+        if (contractType != null) 'contract_type': contractType,
         'unit_id': unitId,
         'position_id': positionId,
       };
@@ -93,6 +99,7 @@ class UpdateEmployeeRequest {
     required this.positionId,
     this.email,
     this.phone,
+    this.contractType,
   });
 
   final String firstName;
@@ -100,6 +107,7 @@ class UpdateEmployeeRequest {
   final String documentNumber;
   final String? email;
   final String? phone;
+  final String? contractType;
   final String unitId;
   final String positionId;
 
@@ -109,6 +117,7 @@ class UpdateEmployeeRequest {
         'document_number': documentNumber,
         if (email != null) 'email': email,
         if (phone != null) 'phone': phone,
+        if (contractType != null) 'contract_type': contractType,
         'unit_id': unitId,
         'position_id': positionId,
       };

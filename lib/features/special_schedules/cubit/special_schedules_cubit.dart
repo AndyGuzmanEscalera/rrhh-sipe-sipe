@@ -58,6 +58,10 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     required String exitTime,
     String? secondEntryTime,
     String? secondExitTime,
+    required int entryTolerance,
+    required int exitTolerance,
+    required int secondEntryTolerance,
+    required int secondExitTolerance,
   }) async {
     if (state.saving) return false;
     final values = <String, Object?>{
@@ -68,6 +72,10 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
       'exit_time': exitTime,
       'second_entry_time': split ? secondEntryTime : null,
       'second_exit_time': split ? secondExitTime : null,
+      'entry_tolerance': entryTolerance,
+      'exit_tolerance': exitTolerance,
+      'second_entry_tolerance': split ? secondEntryTolerance : 0,
+      'second_exit_tolerance': split ? secondExitTolerance : 0,
       'is_active': current?.isActive ?? true,
     };
     emit(state.copyWith(saving: true, error: '', notice: ''));

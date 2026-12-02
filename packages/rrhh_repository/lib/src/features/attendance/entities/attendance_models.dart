@@ -329,6 +329,12 @@ class SpecialSchedule {
         exitTime = j['exit_time'] as String,
         secondEntryTime = j['second_entry_time'] as String?,
         secondExitTime = j['second_exit_time'] as String?,
+        entryTolerance = (j['entry_tolerance'] as num?)?.toInt() ?? 0,
+        exitTolerance = (j['exit_tolerance'] as num?)?.toInt() ?? 0,
+        secondEntryTolerance =
+            (j['second_entry_tolerance'] as num?)?.toInt() ?? 0,
+        secondExitTolerance =
+            (j['second_exit_tolerance'] as num?)?.toInt() ?? 0,
         isActive = j['is_active'] == true,
         createdAt = _date(j['created_at']),
         updatedAt = _date(j['updated_at']);
@@ -340,6 +346,10 @@ class SpecialSchedule {
   final String exitTime;
   final String? secondEntryTime;
   final String? secondExitTime;
+  final int entryTolerance;
+  final int exitTolerance;
+  final int secondEntryTolerance;
+  final int secondExitTolerance;
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? updatedAt;

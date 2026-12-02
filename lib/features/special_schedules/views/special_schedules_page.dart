@@ -79,6 +79,10 @@ class _SpecialSchedulesPageState extends State<SpecialSchedulesPage> {
         exitTime: saved.exitTime,
         secondEntryTime: saved.secondEntryTime,
         secondExitTime: saved.secondExitTime,
+        entryTolerance: saved.entryTolerance,
+        exitTolerance: saved.exitTolerance,
+        secondEntryTolerance: saved.secondEntryTolerance,
+        secondExitTolerance: saved.secondExitTolerance,
       );
     }
   }
@@ -298,6 +302,14 @@ class _ScheduleRow extends StatelessWidget {
         Text(schedule.scheduleLabel,
             style: const TextStyle(
                 fontWeight: FontWeight.w600, color: UiColors.textSecondary)),
+        const SizedBox(height: 2),
+        Text(
+          schedule.isSplit
+              ? 'Tolerancias: ${schedule.entryTolerance} / ${schedule.exitTolerance} / '
+                  '${schedule.secondEntryTolerance} / ${schedule.secondExitTolerance} min'
+              : 'Tolerancias: ingreso ${schedule.entryTolerance} min · salida ${schedule.exitTolerance} min',
+          style: const TextStyle(color: UiColors.textMuted, fontSize: 12),
+        ),
         const SizedBox(height: 4),
         Text(schedule.reason,
             style: const TextStyle(color: UiColors.textSecondary, fontSize: 13)),

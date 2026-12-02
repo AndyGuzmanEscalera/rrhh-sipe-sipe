@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 
 /// Datos capturados en el diálogo de jornada institucional.
@@ -11,6 +12,10 @@ class SpecialScheduleFormData {
     required this.exitTime,
     this.secondEntryTime,
     this.secondExitTime,
+    required this.entryTolerance,
+    required this.exitTolerance,
+    required this.secondEntryTolerance,
+    required this.secondExitTolerance,
   });
 
   final DateTime date;
@@ -20,6 +25,10 @@ class SpecialScheduleFormData {
   final String exitTime;
   final String? secondEntryTime;
   final String? secondExitTime;
+  final int entryTolerance;
+  final int exitTolerance;
+  final int secondEntryTolerance;
+  final int secondExitTolerance;
 }
 
 /// Abre el diálogo de alta/edición de una jornada institucional.
@@ -52,6 +61,10 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
   late TextEditingController _exit;
   late TextEditingController _secondEntry;
   late TextEditingController _secondExit;
+  late TextEditingController _entryTolerance;
+  late TextEditingController _exitTolerance;
+  late TextEditingController _secondEntryTolerance;
+  late TextEditingController _secondExitTolerance;
   bool _split = false;
 
   @override
@@ -66,6 +79,10 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
         TextEditingController(text: current?.secondEntryTime ?? '14:00');
     _secondExit =
         TextEditingController(text: current?.secondExitTime ?? '18:00');
+    _entryTolerance = TextEditingController(text: '${current?.entryTolerance ?? 0}');
+    _exitTolerance = TextEditingController(text: '${current?.exitTolerance ?? 0}');
+    _secondEntryTolerance = TextEditingController(text: '${current?.secondEntryTolerance ?? 0}');
+    _secondExitTolerance = TextEditingController(text: '${current?.secondExitTolerance ?? 0}');
     _split = current?.isSplit ?? false;
   }
 
@@ -76,6 +93,10 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
     _exit.dispose();
     _secondEntry.dispose();
     _secondExit.dispose();
+    _entryTolerance.dispose();
+    _exitTolerance.dispose();
+    _secondEntryTolerance.dispose();
+    _secondExitTolerance.dispose();
     super.dispose();
   }
 
@@ -85,6 +106,13 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
       return 'Ingrese la $label en formato HH:mm.';
     }
     return null;
+  }
+
+  String? _validateTolerance(String? value) {
+    final parsed = int.tryParse((value ?? '').trim());
+    return parsed == null || parsed < 0 || parsed > 1440
+        ? 'Use minutos entre 0 y 1440.'
+        : null;
   }
 
   void _submit() {
@@ -117,6 +145,10 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
         exitTime: exit,
         secondEntryTime: secondEntry,
         secondExitTime: secondExit,
+        entryTolerance: int.parse(_entryTolerance.text),
+        exitTolerance: int.parse(_exitTolerance.text),
+        secondEntryTolerance: int.parse(_secondEntryTolerance.text),
+        secondExitTolerance: int.parse(_secondExitTolerance.text),
       ),
     );
   }
@@ -211,6 +243,18 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                     ),
                   ),
                 ]),
+                const SizedBox(height: 8),
+                _ToleranceRow(
+                  label: 'Tolerancia ingreso',
+                  controller: _entryTolerance,
+                  validator: _validateTolerance,
+                ),
+                const SizedBox(height: 8),
+                _ToleranceRow(
+                  label: 'Tolerancia salida',
+                  controller: _exitTolerance,
+                  validator: _validateTolerance,
+                ),
                 if (_split) ...[
                   const SizedBox(height: 12),
                   Row(children: [
@@ -240,6 +284,18 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                       ),
                     ),
                   ]),
+                  const SizedBox(height: 8),
+                  _ToleranceRow(
+                    label: 'Tolerancia segundo ingreso',
+                    controller: _secondEntryTolerance,
+                    validator: _validateTolerance,
+                  ),
+                  const SizedBox(height: 8),
+                  _ToleranceRow(
+                    label: 'Tolerancia segunda salida',
+                    controller: _secondExitTolerance,
+                    validator: _validateTolerance,
+                  ),
                 ],
               ],
             ),
@@ -255,4 +311,25 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
       ],
     );
   }
+}
+
+class _ToleranceRow extends StatelessWidget {
+  const _ToleranceRow({required this.label, required this.controller, required this.validator});
+
+  final String label;
+  final TextEditingController controller;
+  final String? Function(String?) validator;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          labelText: '$label (min)',
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        validator: validator,
+      );
 }

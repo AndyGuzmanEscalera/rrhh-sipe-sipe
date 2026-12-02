@@ -201,12 +201,10 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
     final result = await _repository.synchronizePhotos();
     if (isClosed) return;
     result.when(
-      ok: (summary) => emit(state.copyWith(
-          syncing: false,
-          generalStatus: GeneralStatus.success,
-          message: 'Fotografías sincronizadas: ${summary['updated'] ?? 0}. '
-              'Sin CI: ${(summary['without_document'] as List?)?.length ?? 0}. '
-              'Errores: ${(summary['errors'] as List?)?.length ?? 0}.')),
+      ok: (batch) {
+        emit(state.copyWith(message: 'Sincronización de fotografías en curso.'));
+        _pollPhotoSync(batch.id);
+      },
       err: (failure) {
         emit(state.copyWith(syncing: false));
         _error(failure.message);
@@ -242,6 +240,38 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
           if (state.selectedBatch?.id == id) await openBatch(batch);
         },
         err: (failure) async {
+          emit(state.copyWith(syncing: false));
+          _error(failure.message);
+        },
+      );
+    });
+  }
+
+  void _pollPhotoSync(String id) {
+    _syncTimer?.cancel();
+    _syncTimer = Timer(pollInterval, () async {
+      final result = await _repository.syncStatus(id);
+      if (isClosed) return;
+      await result.when(
+        ok: (batch) async {
+          if (batch.isActive) {
+            emit(state.copyWith(message: 'Sincronizando fotografías: '
+                '${batch.newRecords}/${batch.receivedRecords}.'));
+            _pollPhotoSync(id);
+            return;
+          }
+          final failed = batch.status == 'failed';
+          emit(state.copyWith(
+            syncing: false,
+            generalStatus: failed ? GeneralStatus.error : GeneralStatus.success,
+            message: failed
+                ? batch.errorMessage ?? 'La sincronización de fotografías falló.'
+                : 'Fotografías sincronizadas: ${batch.newRecords}/${batch.receivedRecords}. '
+                    'Omitidas o con error: ${batch.errorRecords}.',
+          ));
+          await refreshHistory();
+        },
+        err: (failure) {
           emit(state.copyWith(syncing: false));
           _error(failure.message);
         },

@@ -149,6 +149,16 @@ class FakeBiometricImportRepository extends Fake
         'downloaded_records': 1,
         'duplicate_records': 1,
       }));
+
+  @override
+  Future<Result<BiometricImportBatch, Failure>> synchronizePhotos() async {
+    if (failure != null) return err(failure!);
+    return ok(BiometricImportBatch.fromJson({
+      'id': 'photos-1',
+      'status': 'queued',
+      'source_file_name': '__photo_sync__',
+    }));
+  }
 }
 
 SelectedBiometricFile fixture(String text, {String name = 'marcaciones.dat'}) {

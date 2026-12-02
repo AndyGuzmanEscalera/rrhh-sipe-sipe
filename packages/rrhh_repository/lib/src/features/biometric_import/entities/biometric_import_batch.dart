@@ -39,7 +39,13 @@ class BiometricImportBatch {
   final String? executedBy;
 
   /// Origen legible. La API sólo distingue API y archivo.
-  String get originLabel => origin == 'SOURCE_FILE' ? 'TXT' : 'Biometric API';
+  bool get isPhotoSync => sourceFileName == '__photo_sync__';
+
+  String get originLabel => isPhotoSync
+      ? 'Fotografías'
+      : origin == 'SOURCE_FILE'
+          ? 'TXT'
+          : 'Biometric API';
 
   bool get isFromFile => origin == 'SOURCE_FILE';
 

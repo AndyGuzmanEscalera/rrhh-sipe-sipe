@@ -148,8 +148,9 @@ class BiometricImportRepository {
         return BiometricImportBatch.fromJson(await _requireApi().batch(id));
       });
 
-  Future<Result<Map<String, dynamic>, Failure>> synchronizePhotos() =>
-      _read('synchronizePhotos', () => _requireApi().synchronizePhotos());
+  Future<Result<BiometricImportBatch, Failure>> synchronizePhotos() =>
+      _read('synchronizePhotos', () async => BiometricImportBatch.fromJson(
+          await _requireApi().synchronizePhotos()));
 
   BiometricImportApi _requireApi() {
     final api = _api;

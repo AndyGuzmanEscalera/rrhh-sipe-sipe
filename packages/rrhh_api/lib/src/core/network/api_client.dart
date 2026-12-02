@@ -55,8 +55,8 @@ class ApiClient {
     final dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.baseUrl,
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 12),
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
         // NOTE: `sendTimeout` is intentionally omitted. On Flutter Web,
         // GET requests cannot send a body, and Dio's web adapter logs a
         // warning whenever sendTimeout is set for a body-less request.

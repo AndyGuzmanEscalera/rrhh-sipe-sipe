@@ -42,7 +42,8 @@ class AttendanceApi {
             'year': year,
             'month': month
           },
-          operation: 'attendance.report');
+          operation: 'attendance.report',
+          receiveTimeout: const Duration(seconds: 90));
 
   Future<Map<String, dynamic>> reportRange({
     required String employeeId,
@@ -53,7 +54,8 @@ class AttendanceApi {
       _api.requestWithoutBodyLogging(Endpoints.attendanceReport(employeeId),
           method: 'GET',
           queryParameters: {'date_from': from, 'date_to': to, ...evaluation},
-          operation: 'attendance.reportRange');
+          operation: 'attendance.reportRange',
+          receiveTimeout: const Duration(seconds: 90));
 
   /// Jornada de varios días: un único bloque de trabajo por intervalo.
   Future<Map<String, dynamic>> reportInterval({
@@ -71,7 +73,8 @@ class AttendanceApi {
             'morning_start_tolerance': startTolerance,
             'afternoon_end_tolerance': endTolerance,
           },
-          operation: 'attendance.reportInterval');
+          operation: 'attendance.reportInterval',
+          receiveTimeout: const Duration(seconds: 90));
 
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)

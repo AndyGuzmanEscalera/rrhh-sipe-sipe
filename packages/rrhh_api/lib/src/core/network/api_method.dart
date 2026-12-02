@@ -23,6 +23,7 @@ class ApiMethod {
     String path, {
     Map<String, dynamic>? queryParameters,
     String? operation,
+    Duration? receiveTimeout,
   }) {
     final tag = operation ?? path;
     return _sendJson(
@@ -30,6 +31,7 @@ class ApiMethod {
       send: () => dio.get<dynamic>(
         path,
         queryParameters: queryParameters,
+        options: receiveTimeout == null ? null : Options(receiveTimeout: receiveTimeout),
       ),
     );
   }
@@ -72,6 +74,7 @@ class ApiMethod {
     required String operation,
     Object? data,
     Map<String, dynamic>? queryParameters,
+    Duration? receiveTimeout,
   }) =>
       _sendJson(
         tag: operation,
@@ -80,7 +83,7 @@ class ApiMethod {
           path,
           data: data,
           queryParameters: queryParameters,
-          options: Options(method: method),
+          options: Options(method: method, receiveTimeout: receiveTimeout),
         ),
       );
 

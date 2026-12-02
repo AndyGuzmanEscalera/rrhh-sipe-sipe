@@ -413,15 +413,20 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                             ),
                         ],
                         SizedBox(
-                          width: width < 600 ? width : 132,
-                          child: FilledButton.icon(
-                            onPressed: _loading ? null : _load,
-                            style: FilledButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10)),
-                            icon: const Icon(Icons.search, size: 18),
-                            label: const Text('Consultar'),
+                          // Fuerza la acción a una fila propia, debajo de la
+                          // configuración, tanto en escritorio como en móvil.
+                          width: width,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton.icon(
+                              onPressed: _loading ? null : _load,
+                              style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10)),
+                              icon: const Icon(Icons.search, size: 18),
+                              label: const Text('Consultar'),
+                            ),
                           ),
                         ),
                       ],
@@ -781,7 +786,6 @@ class _DailyReportTable extends StatelessWidget {
                             day.finalExit
                           ])
                       DataCell(Text(attendanceTime(stamp))),
-                    DataCell(Text('${day.records.length}')),
                     for (final minutes in [
                       day.lateMinutes,
                       day.earlyMinutes,
@@ -789,6 +793,8 @@ class _DailyReportTable extends StatelessWidget {
                       day.overtimeMinutes
                     ])
                       DataCell(Text(attendanceMinutes(minutes))),
+                    DataCell(Text('${day.records.length}')),
+                    DataCell(AttendanceStatusBadge(day.status)),
                     DataCell(day.incidents.isEmpty
                         ? const Text('—')
                         : SizedBox(
@@ -800,7 +806,6 @@ class _DailyReportTable extends StatelessWidget {
                               softWrap: true,
                             ),
                           )),
-                    DataCell(AttendanceStatusBadge(day.status)),
                     DataCell(day.records.isEmpty
                         ? const Text('—')
                         : TextButton(

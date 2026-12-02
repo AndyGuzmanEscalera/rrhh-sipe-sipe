@@ -115,7 +115,8 @@ void main() {
       expect(find.text('Cargo'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
-      await openAppDropdown(tester, index: 0);
+      await openAppDropdown(tester,
+          index: 1, scrollable: find.byType(Scrollable).first);
 
       expect(find.text('Recepción'), findsOneWidget);
     });
@@ -134,9 +135,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(2), '123456');
 
       await _selectDropdownOption(tester,
-          dropdownIndex: 0, optionText: 'Recepción');
+          dropdownIndex: 1, optionText: 'Recepción');
       await _selectDropdownOption(tester,
-          dropdownIndex: 1, optionText: 'Técnico');
+          dropdownIndex: 2, optionText: 'Técnico');
 
       await tester.tap(find.text('Registrar'));
       await tester.pump();
@@ -165,9 +166,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(2), '654321');
 
       await _selectDropdownOption(tester,
-          dropdownIndex: 0, optionText: 'Recepción');
+          dropdownIndex: 1, optionText: 'Recepción');
       await _selectDropdownOption(tester,
-          dropdownIndex: 1, optionText: 'Técnico');
+          dropdownIndex: 2, optionText: 'Técnico');
 
       await tester.tap(find.text('Registrar'));
       await tester.pump();
@@ -189,9 +190,9 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(2), '654321');
 
       await _selectDropdownOption(tester,
-          dropdownIndex: 0, optionText: 'Recepción');
+          dropdownIndex: 1, optionText: 'Recepción');
       await _selectDropdownOption(tester,
-          dropdownIndex: 1, optionText: 'Técnico');
+          dropdownIndex: 2, optionText: 'Técnico');
 
       await tester.tap(find.text('Registrar'));
       await tester.pump();

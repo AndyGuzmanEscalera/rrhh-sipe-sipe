@@ -10,14 +10,14 @@ import 'attendance_fixtures.dart';
 
 class _FakeReportRepository extends Fake implements AttendanceRepository {
   final List<Map<String, Object?>> evaluations = [];
+  bool singleShift = false;
 
   @override
   Future<Result<AttendanceReport, Failure>> reportRange(
       String id, String from, String to,
       {Map<String, Object?> evaluation = const {}}) async {
     evaluations.add(Map<String, Object?>.from(evaluation));
-    return ok(AttendanceReport.fromJson(
-        reportJson(singleShift: evaluation['single_shift'] == true)));
+    return ok(AttendanceReport.fromJson(reportJson(singleShift: singleShift)));
   }
 }
 
@@ -87,47 +87,29 @@ void main() {
   testWidgets('El rango usa un único selector en español y muestra el periodo',
       (tester) async {
     await show(tester);
-    expect(find.text('Periodo de consulta'), findsOneWidget);
-    expect(find.textContaining('Desde:'), findsNothing);
-    expect(find.textContaining('Hasta:'), findsNothing);
-    expect(repository.evaluations.single['single_shift'], isFalse);
-    expect(repository.evaluations.single['morning_start'], '08:00');
-    expect(repository.evaluations.single['morning_end'], '12:00');
-    expect(repository.evaluations.single['afternoon_start'], '14:00');
-    expect(repository.evaluations.single['afternoon_end'], '18:00');
-    expect(repository.evaluations.single['morning_start_tolerance'], 5);
-    expect(repository.evaluations.single['morning_end_tolerance'], 5);
-    expect(repository.evaluations.single['afternoon_start_tolerance'], 5);
-    expect(repository.evaluations.single['afternoon_end_tolerance'], 5);
+    expect(find.byKey(const ValueKey('attendance-date-range')), findsOneWidget);
+    expect(repository.evaluations.single, isEmpty);
+    expect(find.byType(TextFormField), findsNothing);
 
     await tapVisible(
         tester, find.byKey(const ValueKey('attendance-date-range')));
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
-    expect(find.textContaining('noviembre'), findsWidgets);
+    expect(find.text('Periodo de consulta'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Una sola jornada envía dos horas y oculta la segunda jornada',
+  testWidgets(
+      'Una jornada asignada usa dos columnas y un horario de solo lectura',
       (tester) async {
+    repository.singleShift = true;
     await show(tester);
-    await tapVisible(tester, find.byKey(const ValueKey('single-shift-toggle')));
-    expect(find.text('PRIMERA JORNADA'), findsNothing);
-    expect(find.text('SEGUNDA JORNADA'), findsNothing);
-    await tapVisible(tester, find.text('Consultar'));
-
-    final request = repository.evaluations.last;
-    expect(request['single_shift'], isTrue);
-    expect(request['morning_start'], '08:00');
-    expect(request['morning_end'], '12:00');
-    expect(request.containsKey('afternoon_start'), isFalse);
-    expect(request.containsKey('afternoon_end'), isFalse);
-    expect(request.containsKey('afternoon_start_tolerance'), isFalse);
-    expect(request.containsKey('afternoon_end_tolerance'), isFalse);
+    expect(repository.evaluations.single, isEmpty);
     expect(find.text('Entrada 1ra jornada'), findsNothing);
     expect(find.text('Entrada 2da jornada'), findsNothing);
-    expect(find.text('Entrada'), findsNWidgets(2));
-    expect(find.text('Salida'), findsNWidgets(2));
+    expect(find.text('Entrada'), findsOneWidget);
+    expect(find.text('Salida'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
   });
 
   testWidgets('Las marcaciones se muestran numeradas y sin datos técnicos',
@@ -174,6 +156,7 @@ void main() {
     for (final size in sizes) {
       await tester.binding.setSurfaceSize(size);
       for (final singleShift in [false, true]) {
+        repository.singleShift = singleShift;
         await tester.pumpWidget(MaterialApp(
           key: ValueKey('${size.width}-$singleShift'),
           locale: const Locale('es', 'BO'),
@@ -207,13 +190,6 @@ void main() {
           ),
         ));
         await tester.pumpAndSettle();
-        if (singleShift) {
-          await tester.tap(find.byKey(const ValueKey('single-shift-toggle')));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Consultar'));
-          await tester.tap(find.text('Consultar'));
-          await tester.pumpAndSettle();
-        }
         await tester.ensureVisible(find.text('INDICADORES DEL PERÍODO'));
         await tester.pumpAndSettle();
         expect(find.byType(DataTable), findsOneWidget,

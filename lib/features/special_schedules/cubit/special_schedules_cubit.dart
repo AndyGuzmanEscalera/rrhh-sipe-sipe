@@ -6,7 +6,8 @@ part 'special_schedules_state.dart';
 
 /// Gestiona el calendario institucional: jornadas especiales por fecha.
 class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
-  SpecialSchedulesCubit(this._repository) : super(const SpecialSchedulesState());
+  SpecialSchedulesCubit(this._repository)
+      : super(const SpecialSchedulesState());
 
   final AttendanceRepository _repository;
   bool _initialized = false;
@@ -59,9 +60,7 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     String? secondEntryTime,
     String? secondExitTime,
     required int entryTolerance,
-    required int exitTolerance,
     required int secondEntryTolerance,
-    required int secondExitTolerance,
   }) async {
     if (state.saving) return false;
     final values = <String, Object?>{
@@ -73,9 +72,7 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
       'second_entry_time': split ? secondEntryTime : null,
       'second_exit_time': split ? secondExitTime : null,
       'entry_tolerance': entryTolerance,
-      'exit_tolerance': exitTolerance,
       'second_entry_tolerance': split ? secondEntryTolerance : 0,
-      'second_exit_tolerance': split ? secondExitTolerance : 0,
       'is_active': current?.isActive ?? true,
     };
     emit(state.copyWith(saving: true, error: '', notice: ''));
@@ -105,8 +102,8 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
   Future<bool> toggleActive(SpecialSchedule schedule) async {
     if (state.saving) return false;
     emit(state.copyWith(saving: true, error: '', notice: ''));
-    final result =
-        await _repository.setSpecialScheduleActive(schedule.id, !schedule.isActive);
+    final result = await _repository.setSpecialScheduleActive(
+        schedule.id, !schedule.isActive);
     if (isClosed) return false;
     return result.when(
       ok: (value) {
@@ -135,7 +132,8 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     );
   }
 
-  void clearHistory() => emit(state.copyWith(history: const [], historyFor: null));
+  void clearHistory() =>
+      emit(state.copyWith(history: const [], historyFor: null));
 
   void clearNotice() => emit(state.copyWith(notice: ''));
 

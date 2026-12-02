@@ -75,7 +75,7 @@ class _BiometricImportViewState extends State<BiometricImportView> {
                 ),
                 OutlinedButton.icon(
                   onPressed: state.syncing ? null : cubit.synchronizePhotos,
-                  icon: const Icon(Icons.photo_sync_outlined),
+                  icon: const Icon(Icons.photo_camera_outlined),
                   label: const Text('Sincronizar fotografías'),
                 ),
               ],

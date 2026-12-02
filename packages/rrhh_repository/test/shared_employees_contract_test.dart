@@ -22,7 +22,9 @@ class _Api extends Fake implements ApiMethod {
   bool fail = false;
   @override
   Future<Map<String, dynamic>> get(String path,
-      {Map<String, dynamic>? queryParameters, String? operation}) async {
+      {Map<String, dynamic>? queryParameters,
+      String? operation,
+      Duration? receiveTimeout}) async {
     calls.add(('GET', path, queryParameters));
     if (fail) throw ForbiddenException('Sin permiso');
     if (path == '/admin/employees') {

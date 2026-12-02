@@ -14,6 +14,7 @@ import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 import '../widgets/home_components.dart';
+import '../../shifts/shifts_page.dart';
 
 class MainScreenPage extends StatelessWidget {
   const MainScreenPage({this.attendanceEmployeeId, super.key});
@@ -173,6 +174,7 @@ class _ContentArea extends StatelessWidget {
         MenuEnum.employees => const EmployeesPage(),
         MenuEnum.reports => const ReportsPage(),
         MenuEnum.settings => const SettingsPage(),
+        MenuEnum.shifts => const ShiftsPage(),
         MenuEnum.institutionalCalendar => const SpecialSchedulesPage(),
       };
 }

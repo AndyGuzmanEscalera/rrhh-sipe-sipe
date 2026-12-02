@@ -25,14 +25,13 @@ class _AttendanceParametersFormState extends State<AttendanceParametersForm> {
   final _form = GlobalKey<FormState>();
   final _validFrom = TextEditingController();
   final _validTo = TextEditingController();
-  final _controllers = {
-    for (final key in AttendanceParameters.keys) key: TextEditingController()
-  };
+  static final _keys = AttendanceParameters.keys
+      .where((key) => !key.contains('exit_tolerance'))
+      .toList();
+  final _controllers = {for (final key in _keys) key: TextEditingController()};
   static const labels = [
     'Tolerancia entrada primera jornada',
-    'Tolerancia salida primera jornada',
     'Tolerancia entrada segunda jornada',
-    'Tolerancia salida final',
     'Tiempo mínimo salida–retorno',
     'Ventana de posibles duplicados'
   ];
@@ -51,7 +50,7 @@ class _AttendanceParametersFormState extends State<AttendanceParametersForm> {
   void _fill() {
     _validFrom.text = _iso(widget.parameters.validFrom);
     _validTo.text = _iso(widget.parameters.validTo);
-    for (final key in AttendanceParameters.keys) {
+    for (final key in _keys) {
       final seconds = widget.parameters.seconds[key];
       _controllers[key]!.text =
           seconds == null ? '' : (seconds / 60).toString();
@@ -141,12 +140,12 @@ class _AttendanceParametersFormState extends State<AttendanceParametersForm> {
                   : 1;
           final width = (size.maxWidth - 12 * (columns - 1)) / columns;
           return Wrap(spacing: 12, runSpacing: 12, children: [
-            for (var i = 0; i < AttendanceParameters.keys.length; i++)
+            for (var i = 0; i < _keys.length; i++)
               SizedBox(
                   width: width,
                   child: TextFormField(
-                    key: ValueKey('parameter-${AttendanceParameters.keys[i]}'),
-                    controller: _controllers[AttendanceParameters.keys[i]],
+                    key: ValueKey('parameter-${_keys[i]}'),
+                    controller: _controllers[_keys[i]],
                     enabled: widget.canManage && !widget.busy,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
@@ -175,7 +174,7 @@ class _AttendanceParametersFormState extends State<AttendanceParametersForm> {
                             'valid_to': _validTo.text.trim().isEmpty
                                 ? null
                                 : _validTo.text.trim(),
-                            for (final key in AttendanceParameters.keys)
+                            for (final key in _keys)
                               key: _seconds(_controllers[key]!.text)!
                           });
                         },

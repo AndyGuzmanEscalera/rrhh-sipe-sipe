@@ -15,6 +15,7 @@ class MenuOption {
         MenuEnum.employees => Routes.employees,
         MenuEnum.reports => Routes.reports,
         MenuEnum.settings => Routes.settings,
+        MenuEnum.shifts => Routes.shifts,
         MenuEnum.institutionalCalendar => Routes.institutionalCalendar,
       };
 }
@@ -28,6 +29,7 @@ const menuOptions = [
       Icons.upload_file_outlined),
   MenuOption('Asistencia', MenuEnum.attendance, Icons.fact_check_outlined),
   MenuOption('Funcionarios', MenuEnum.employees, Icons.people_outline_rounded),
+  MenuOption('Turnos', MenuEnum.shifts, Icons.schedule_outlined),
   MenuOption('Calendario institucional', MenuEnum.institutionalCalendar,
       Icons.event_note_outlined),
 ];

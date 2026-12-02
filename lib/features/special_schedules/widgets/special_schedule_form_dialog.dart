@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
+import '../../../shared/widgets/form/schedule_time_field.dart';
 
 /// Datos capturados en el diálogo de jornada institucional.
 class SpecialScheduleFormData {
@@ -13,9 +14,7 @@ class SpecialScheduleFormData {
     this.secondEntryTime,
     this.secondExitTime,
     required this.entryTolerance,
-    required this.exitTolerance,
     required this.secondEntryTolerance,
-    required this.secondExitTolerance,
   });
 
   final DateTime date;
@@ -26,9 +25,7 @@ class SpecialScheduleFormData {
   final String? secondEntryTime;
   final String? secondExitTime;
   final int entryTolerance;
-  final int exitTolerance;
   final int secondEntryTolerance;
-  final int secondExitTolerance;
 }
 
 /// Abre el diálogo de alta/edición de una jornada institucional.
@@ -39,8 +36,7 @@ Future<SpecialScheduleFormData?> showSpecialScheduleForm(
 }) =>
     showDialog<SpecialScheduleFormData>(
       context: context,
-      builder: (context) =>
-          SpecialScheduleFormDialog(current: current),
+      builder: (context) => SpecialScheduleFormDialog(current: current),
     );
 
 class SpecialScheduleFormDialog extends StatefulWidget {
@@ -62,9 +58,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
   late TextEditingController _secondEntry;
   late TextEditingController _secondExit;
   late TextEditingController _entryTolerance;
-  late TextEditingController _exitTolerance;
   late TextEditingController _secondEntryTolerance;
-  late TextEditingController _secondExitTolerance;
   bool _split = false;
 
   @override
@@ -79,10 +73,10 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
         TextEditingController(text: current?.secondEntryTime ?? '14:00');
     _secondExit =
         TextEditingController(text: current?.secondExitTime ?? '18:00');
-    _entryTolerance = TextEditingController(text: '${current?.entryTolerance ?? 0}');
-    _exitTolerance = TextEditingController(text: '${current?.exitTolerance ?? 0}');
-    _secondEntryTolerance = TextEditingController(text: '${current?.secondEntryTolerance ?? 0}');
-    _secondExitTolerance = TextEditingController(text: '${current?.secondExitTolerance ?? 0}');
+    _entryTolerance =
+        TextEditingController(text: '${current?.entryTolerance ?? 0}');
+    _secondEntryTolerance =
+        TextEditingController(text: '${current?.secondEntryTolerance ?? 0}');
     _split = current?.isSplit ?? false;
   }
 
@@ -94,9 +88,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
     _secondEntry.dispose();
     _secondExit.dispose();
     _entryTolerance.dispose();
-    _exitTolerance.dispose();
     _secondEntryTolerance.dispose();
-    _secondExitTolerance.dispose();
     super.dispose();
   }
 
@@ -146,9 +138,8 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
         secondEntryTime: secondEntry,
         secondExitTime: secondExit,
         entryTolerance: int.parse(_entryTolerance.text),
-        exitTolerance: int.parse(_exitTolerance.text),
-        secondEntryTolerance: int.parse(_secondEntryTolerance.text),
-        secondExitTolerance: int.parse(_secondExitTolerance.text),
+        secondEntryTolerance:
+            _split ? int.parse(_secondEntryTolerance.text) : 0,
       ),
     );
   }
@@ -180,8 +171,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                   subtitle: Text(
                     '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
                   ),
-                  trailing: const Icon(Icons.calendar_today_outlined,
-                      size: 18),
+                  trailing: const Icon(Icons.calendar_today_outlined, size: 18),
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
@@ -209,8 +199,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                 const SizedBox(height: 12),
                 SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(
-                        value: false, label: Text('Un turno')),
+                    ButtonSegment(value: false, label: Text('Un turno')),
                     ButtonSegment(value: true, label: Text('Dos turnos')),
                   ],
                   selected: {_split},
@@ -220,26 +209,20 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
-                    child: TextFormField(
+                    child: ScheduleTimeField(
                       controller: _entry,
-                      decoration: const InputDecoration(
-                        labelText: 'Ingreso',
-                        hintText: 'HH:mm',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) => _validateTime(value, 'hora de ingreso'),
+                      label: 'Ingreso',
+                      validator: (value) =>
+                          _validateTime(value, 'hora de ingreso'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
+                    child: ScheduleTimeField(
                       controller: _exit,
-                      decoration: const InputDecoration(
-                        labelText: 'Salida',
-                        hintText: 'HH:mm',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) => _validateTime(value, 'hora de salida'),
+                      label: 'Salida',
+                      validator: (value) =>
+                          _validateTime(value, 'hora de salida'),
                     ),
                   ),
                 ]),
@@ -249,36 +232,22 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                   controller: _entryTolerance,
                   validator: _validateTolerance,
                 ),
-                const SizedBox(height: 8),
-                _ToleranceRow(
-                  label: 'Tolerancia salida',
-                  controller: _exitTolerance,
-                  validator: _validateTolerance,
-                ),
                 if (_split) ...[
                   const SizedBox(height: 12),
                   Row(children: [
                     Expanded(
-                      child: TextFormField(
+                      child: ScheduleTimeField(
                         controller: _secondEntry,
-                        decoration: const InputDecoration(
-                          labelText: 'Segundo ingreso',
-                          hintText: 'HH:mm',
-                          border: OutlineInputBorder(),
-                        ),
+                        label: 'Segundo ingreso',
                         validator: (value) =>
                             _validateTime(value, 'hora de segundo ingreso'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: TextFormField(
+                      child: ScheduleTimeField(
                         controller: _secondExit,
-                        decoration: const InputDecoration(
-                          labelText: 'Segunda salida',
-                          hintText: 'HH:mm',
-                          border: OutlineInputBorder(),
-                        ),
+                        label: 'Segunda salida',
                         validator: (value) =>
                             _validateTime(value, 'hora de segunda salida'),
                       ),
@@ -288,12 +257,6 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                   _ToleranceRow(
                     label: 'Tolerancia segundo ingreso',
                     controller: _secondEntryTolerance,
-                    validator: _validateTolerance,
-                  ),
-                  const SizedBox(height: 8),
-                  _ToleranceRow(
-                    label: 'Tolerancia segunda salida',
-                    controller: _secondExitTolerance,
                     validator: _validateTolerance,
                   ),
                 ],
@@ -314,7 +277,8 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
 }
 
 class _ToleranceRow extends StatelessWidget {
-  const _ToleranceRow({required this.label, required this.controller, required this.validator});
+  const _ToleranceRow(
+      {required this.label, required this.controller, required this.validator});
 
   final String label;
   final TextEditingController controller;

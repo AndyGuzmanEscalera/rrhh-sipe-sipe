@@ -131,7 +131,11 @@ class AttendanceSummary {
       noData,
       records,
       incidents;
-  final double? lateMinutes, earlyMinutes, grossEarlyMinutes, absenceMinutes, overtimeMinutes;
+  final double? lateMinutes,
+      earlyMinutes,
+      grossEarlyMinutes,
+      absenceMinutes,
+      overtimeMinutes;
   final bool totalsComplete;
 }
 
@@ -228,6 +232,8 @@ class ServerAttendanceDay {
             ? <DateTime>[]
             : _rows((j['schedule'] as Map)['events'])
                 .map((e) => DateTime.parse(e['expected_at'] as String))),
+        crossDay = (j['schedule'] as Map?)?['cross_day'] == true,
+        entryTolerances = _entryTolerances(j),
         morningEntry = _date(j['morning_entry']),
         morningExit = _date(j['morning_exit']),
         afternoonEntry = _date(j['afternoon_entry']),
@@ -241,16 +247,30 @@ class ServerAttendanceDay {
         records = List.unmodifiable(
             _rows(j['original_records']).map(AttendanceMark.fromJson).toList()
               ..sort((a, b) => a.timestamp.compareTo(b.timestamp))),
-        excludedRecordIds = List.unmodifiable(_strings(j['excluded_record_ids'])),
+        excludedRecordIds =
+            List.unmodifiable(_strings(j['excluded_record_ids'])),
         incidents = List.unmodifiable(
             _rows(j['incidents']).map(ServerAttendanceIncident.fromJson)),
         suggestions = List.unmodifiable(
             _rows(j['suggestions']).map(ServerAttendanceSuggestion.fromJson)),
         pending = List.unmodifiable(_strings(j['pending_configuration']));
+  static List<num> _entryTolerances(AttendanceJson json) {
+    final schedule = json['schedule'] as Map?;
+    final parameters = json['parameters_snapshot'] as Map?;
+    if (schedule == null || parameters == null) return const [];
+    return [
+      for (final event in _rows(schedule['events']))
+        if ((event['kind'] as String).endsWith('_entry'))
+          ((parameters['${event['kind']}_tolerance'] as num?) ?? 0) / 60,
+    ].map((value) => value == value.toInt() ? value.toInt() : value).toList();
+  }
+
   final DateTime date;
   final String status;
   final String? shift;
   final List<DateTime> expectedTimes;
+  final List<num> entryTolerances;
+  final bool crossDay;
   final DateTime? morningEntry, morningExit, afternoonEntry, finalExit;
   final double? lateMinutes,
       earlyMinutes,
@@ -259,6 +279,7 @@ class ServerAttendanceDay {
       nonEvaluableMinutes,
       overtimeMinutes;
   final List<AttendanceMark> records;
+
   /// Marcas desactivadas por el usuario: siguen visibles, pero no se evaluan.
   final List<String> excludedRecordIds;
   final List<ServerAttendanceIncident> incidents;

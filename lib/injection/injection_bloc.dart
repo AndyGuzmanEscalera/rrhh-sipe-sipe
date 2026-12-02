@@ -26,7 +26,8 @@ void registerCubits() {
   getIt.registerFactory<UpsertEmployeesCubit>(() => UpsertEmployeesCubit(
       employeesRepository: getIt<EmployeesAdminRepository>(),
       unitsRepository: getIt<OrganizationalUnitsAdminRepository>(),
-      positionsRepository: getIt<PositionsAdminRepository>()));
+      positionsRepository: getIt<PositionsAdminRepository>(),
+      attendanceRepository: getIt<AttendanceRepository>()));
   getIt.registerFactory<SideMenuCubit>(() => SideMenuCubit());
   getIt.registerLazySingleton<BiometricFilePicker>(() => BiometricFilePicker());
   getIt.registerFactory<BiometricImportCubit>(() => BiometricImportCubit(

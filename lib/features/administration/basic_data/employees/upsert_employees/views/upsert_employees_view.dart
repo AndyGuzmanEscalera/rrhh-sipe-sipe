@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
+import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/full_widget_generics.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/listener/listener_generic.dart';
 import 'package:rrhh_sipe_sipe/features/administration/common/admin_upsert_bloc_listener.dart';
@@ -69,15 +72,18 @@ class UpsertEmployeesView extends StatelessWidget {
         ],
         child: FullWidgetGeneric(
           onInit: () {
+            final session = context.read<AppSessionCubit?>()?.state.userSession;
+            final readShifts =
+                hasPermission(session, Permissions.attendanceRead);
             if (inherited.typeOperation == TypeOperation.create) {
               inherited.clear();
-              upsertCubit.init();
+              upsertCubit.init(readShifts: readShifts);
               return;
             }
 
             if (selected != null) {
               inherited.setData(selected);
-              upsertCubit.init(editing: selected);
+              upsertCubit.init(editing: selected, readShifts: readShifts);
             }
           },
           onDispose: inherited.dispose,
@@ -153,6 +159,10 @@ class UpsertEmployeesBody extends StatelessWidget {
             )
             .toList();
 
+        final session = context.watch<AppSessionCubit?>()?.state.userSession;
+        final canReadShift = hasPermission(session, Permissions.attendanceRead);
+        final canManageShift =
+            hasPermission(session, Permissions.attendanceManage);
         final isLoading = state.generalStatus == GeneralStatus.loading;
 
         return AppFormDialog(
@@ -242,6 +252,58 @@ class UpsertEmployeesBody extends StatelessWidget {
                     FormOption(id: 3, text: 'Eventual', value: 'EVENTUAL'),
                   ],
                 ),
+                if (canReadShift) ...[
+                  if (state.shiftError.isNotEmpty)
+                    Text('No se pudo consultar el turno. ${state.shiftError}')
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: DropdownButtonFormField<String>(
+                        value: state.shiftSelection,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Turno'),
+                        items: [
+                          const DropdownMenuItem(
+                              value: 'none', child: Text('Sin turno asignado')),
+                          for (final shift in state.shifts)
+                            if (shift.active ||
+                                shift.id == state.shiftSelection)
+                              DropdownMenuItem(
+                                value: shift.id,
+                                child: Text(
+                                    shift.active
+                                        ? shift.name
+                                        : '${shift.name} (inactivo)',
+                                    overflow: TextOverflow.ellipsis),
+                              ),
+                        ],
+                        onChanged: isLoading || !canManageShift
+                            ? null
+                            : (value) => upsertCubit.selectShift(value!),
+                      ),
+                    ),
+                  if (state.assignments.isNotEmpty)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Vigencias de turnos'),
+                      children: [
+                        for (final assignment in state.assignments.reversed)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(state.shifts
+                                    .where((shift) =>
+                                        shift.id == assignment.shiftId)
+                                    .map((shift) => shift.name)
+                                    .firstOrNull ??
+                                assignment.shiftId),
+                            subtitle: Text(
+                              '${DateFormat('dd/MM/yyyy').format(assignment.from)} – '
+                              '${assignment.to == null ? 'Sin fecha de fin' : DateFormat('dd/MM/yyyy').format(assignment.to!)}',
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
                 AppDropdown<String>(
                   controller: inherited.unit,
                   label: 'Unidad',

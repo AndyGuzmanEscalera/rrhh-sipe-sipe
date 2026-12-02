@@ -13,16 +13,30 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     required repo.EmployeesAdminRepository employeesRepository,
     required repo.OrganizationalUnitsAdminRepository unitsRepository,
     required repo.PositionsAdminRepository positionsRepository,
+    repo.AttendanceRepository? attendanceRepository,
   })  : _employeesRepository = employeesRepository,
         _unitsRepository = unitsRepository,
         _positionsRepository = positionsRepository,
+        _attendanceRepository = attendanceRepository,
         super(const UpsertEmployeesState());
 
   final repo.EmployeesAdminRepository _employeesRepository;
   final repo.OrganizationalUnitsAdminRepository _unitsRepository;
   final repo.PositionsAdminRepository _positionsRepository;
 
-  Future<void> init({repo.EmployeeAdmin? editing}) async {
+  final repo.AttendanceRepository? _attendanceRepository;
+  String _initialShift = 'none';
+  String? _createdEmployeeId;
+
+  void selectShift(String value) => emit(state.copyWith(shiftSelection: value));
+
+  Future<void> init(
+      {repo.EmployeeAdmin? editing, bool readShifts = false}) async {
+    final shiftsRequest =
+        readShifts ? _attendanceRepository?.workShifts() : null;
+    final assignmentsRequest = readShifts && editing != null
+        ? _attendanceRepository?.shiftAssignments(employeeId: editing.id)
+        : null;
     final unitsResult = await _catalog<repo.OrganizationalUnitAdmin>(
         (page) => _unitsRepository.list(
               page: page,
@@ -72,6 +86,19 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
       return;
     }
 
+    final shifts = await shiftsRequest;
+    final assignments = await assignmentsRequest;
+    if (isClosed) return;
+    final history = assignments?.valueOrNull() ?? [];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final row in history) {
+      if (row.activeOn(today)) _initialShift = row.shiftId;
+    }
+    var shiftError = '';
+    shifts?.when(ok: (_) {}, err: (failure) => shiftError = failure.message);
+    assignments?.when(
+        ok: (_) {}, err: (failure) => shiftError = failure.message);
     final unitsPage = unitsResult.valueOrNull()!;
     final positionsPage = positionsResult.valueOrNull()!;
 
@@ -86,6 +113,10 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           editing: editing,
         ),
         catalogLoaded: true,
+        shifts: shifts?.valueOrNull() ?? [],
+        assignments: history,
+        shiftSelection: _initialShift,
+        shiftError: shiftError,
       ),
     );
   }
@@ -125,33 +156,27 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
       ),
     );
 
-    final result = await _employeesRepository.create(
-      repo.EmployeeInput(
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        documentNumber: documentNumber.trim(),
-        unitId: unitId,
-        positionId: positionId,
-        email: _optional(email),
-        phone: _optional(phone),
-        contractType: _optional(contractType),
-      ),
+    final input = repo.EmployeeInput(
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      documentNumber: documentNumber.trim(),
+      unitId: unitId,
+      positionId: positionId,
+      email: _optional(email),
+      phone: _optional(phone),
+      contractType: _optional(contractType),
     );
-
+    final createdId = _createdEmployeeId;
+    final result = createdId == null
+        ? await _employeesRepository.create(input)
+        : await _employeesRepository.update(createdId, input);
     if (isClosed) return;
-    result.when(
-      ok: (_) {
-        emit(
-          state.copyWith(
-            generalStatus: GeneralStatus.success,
-            dialogMessage: const DialogMessage(
-              title: 'Éxito',
-              message: 'Funcionario registrado correctamente.',
-            ),
-          ),
-        );
+    await result.when(
+      ok: (employee) async {
+        _createdEmployeeId = employee.id;
+        await _finishSave(employee.id, 'Funcionario registrado correctamente.');
       },
-      err: (failure) {
+      err: (failure) async {
         emit(
           state.copyWith(
             generalStatus: GeneralStatus.error,
@@ -204,19 +229,10 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     );
 
     if (isClosed) return;
-    result.when(
-      ok: (_) {
-        emit(
-          state.copyWith(
-            generalStatus: GeneralStatus.success,
-            dialogMessage: const DialogMessage(
-              title: 'Éxito',
-              message: 'Funcionario actualizado correctamente.',
-            ),
-          ),
-        );
-      },
-      err: (failure) {
+    await result.when(
+      ok: (_) =>
+          _finishSave(entity.id, 'Funcionario actualizado correctamente.'),
+      err: (failure) async {
         emit(
           state.copyWith(
             generalStatus: GeneralStatus.error,
@@ -231,6 +247,32 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         );
       },
     );
+  }
+
+  Future<void> _finishSave(String employeeId, String message) async {
+    final repository = _attendanceRepository;
+    if (repository != null && state.shiftSelection != _initialShift) {
+      final wanted = state.shiftSelection;
+      final result = await repository.changeShift(
+          employeeId, wanted == 'none' ? null : wanted);
+      if (isClosed) return;
+      if (result case Err(:final failure)) {
+        emit(state.copyWith(
+          generalStatus: GeneralStatus.error,
+          dialogMessage: DialogMessage(
+            title: 'Asignación pendiente',
+            message: 'Los datos del funcionario se guardaron. '
+                'Puede reintentar el turno desde este formulario. ${failure.message}',
+          ),
+        ));
+        return;
+      }
+      _initialShift = wanted;
+    }
+    emit(state.copyWith(
+      generalStatus: GeneralStatus.success,
+      dialogMessage: DialogMessage(title: 'Éxito', message: message),
+    ));
   }
 
   List<repo.OrganizationalUnitAdmin> _unitsCatalog({

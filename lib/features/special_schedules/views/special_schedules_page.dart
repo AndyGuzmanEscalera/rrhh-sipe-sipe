@@ -1,3 +1,6 @@
+import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
+import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
+import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -9,26 +12,36 @@ import 'package:rrhh_sipe_sipe/features/special_schedules/widgets/special_schedu
 /// Calendario institucional: jornadas especiales por fecha.
 ///
 /// Una jornada institucional activa tiene prioridad sobre la jornada
-/// individual configurada en el informe de asistencia de esa fecha.
-class SpecialSchedulesPage extends StatefulWidget {
+/// asignada al funcionario para esa fecha.
+class SpecialSchedulesPage extends StatelessWidget {
   const SpecialSchedulesPage({super.key});
 
   @override
-  State<SpecialSchedulesPage> createState() => _SpecialSchedulesPageState();
+  Widget build(BuildContext context) => const PermissionGuard(
+        permission: Permissions.attendanceRead,
+        child: _SpecialSchedulesCatalog(),
+      );
 }
 
-class _SpecialSchedulesPageState extends State<SpecialSchedulesPage> {
+class _SpecialSchedulesCatalog extends StatefulWidget {
+  const _SpecialSchedulesCatalog();
+
+  @override
+  State<_SpecialSchedulesCatalog> createState() => _SpecialSchedulesPageState();
+}
+
+class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SpecialSchedulesCubit>().initialize();
+      if (mounted) context.read<SpecialSchedulesCubit>().initialize();
     });
   }
 
   @override
-  Widget build(BuildContext context) => BlocConsumer<SpecialSchedulesCubit,
-      SpecialSchedulesState>(
+  Widget build(BuildContext context) =>
+      BlocConsumer<SpecialSchedulesCubit, SpecialSchedulesState>(
         listener: (context, state) {
           if (state.error.isNotEmpty) {
             ScaffoldMessenger.of(context)
@@ -46,20 +59,23 @@ class _SpecialSchedulesPageState extends State<SpecialSchedulesPage> {
         },
         builder: (context, state) {
           final cubit = context.read<SpecialSchedulesCubit>();
+          final canManage = hasPermission(
+              context.watch<AppSessionCubit>().state.userSession,
+              Permissions.attendanceManage);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Header(
                 state: state,
-                onCreate: () => _openForm(context, cubit),
+                onCreate: canManage ? () => _openForm(context, cubit) : null,
               ),
               const SizedBox(height: 18),
-              Expanded(
-                child: _Body(
-                  state: state,
-                  cubit: cubit,
-                  onEdit: (schedule) => _openForm(context, cubit, schedule),
-                ),
+              _Body(
+                state: state,
+                cubit: cubit,
+                onEdit: canManage
+                    ? (schedule) => _openForm(context, cubit, schedule)
+                    : null,
               ),
             ],
           );
@@ -80,9 +96,7 @@ class _SpecialSchedulesPageState extends State<SpecialSchedulesPage> {
         secondEntryTime: saved.secondEntryTime,
         secondExitTime: saved.secondExitTime,
         entryTolerance: saved.entryTolerance,
-        exitTolerance: saved.exitTolerance,
         secondEntryTolerance: saved.secondEntryTolerance,
-        secondExitTolerance: saved.secondExitTolerance,
       );
     }
   }
@@ -92,7 +106,7 @@ class _Header extends StatelessWidget {
   const _Header({required this.state, required this.onCreate});
 
   final SpecialSchedulesState state;
-  final VoidCallback onCreate;
+  final VoidCallback? onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -106,8 +120,7 @@ class _Header extends StatelessWidget {
     );
     const subtitle = Text(
       'Jornadas especiales por fecha. Al existir una jornada institucional '
-      'activa, esta tiene prioridad sobre la jornada configurada en el '
-      'informe de asistencia de esa fecha.',
+      'activa, esta tiene prioridad sobre el turno asignado para esa fecha.',
       style: TextStyle(color: UiColors.textSecondary),
     );
     final actions = [
@@ -118,11 +131,12 @@ class _Header extends StatelessWidget {
             context.read<SpecialSchedulesCubit>().filter(onlyActive: value),
       ),
       const SizedBox(width: 10),
-      FilledButton.icon(
-        onPressed: state.saving ? null : onCreate,
-        icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Nueva jornada'),
-      ),
+      if (onCreate != null)
+        FilledButton.icon(
+          onPressed: state.saving ? null : onCreate,
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Nueva jornada'),
+        ),
     ];
 
     if (compact) {
@@ -140,7 +154,8 @@ class _Header extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [title, const SizedBox(height: 6), subtitle],
         )),
@@ -160,7 +175,7 @@ class _Body extends StatelessWidget {
 
   final SpecialSchedulesState state;
   final SpecialSchedulesCubit cubit;
-  final void Function(SpecialSchedule schedule) onEdit;
+  final void Function(SpecialSchedule schedule)? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -182,24 +197,13 @@ class _Body extends StatelessWidget {
           .map((item) => _ScheduleRow(
                 schedule: item,
                 compact: compact,
-                onEdit: () => onEdit(item),
-                onToggle: () => cubit.toggleActive(item),
+                onEdit: onEdit == null ? null : () => onEdit!(item),
+                onToggle:
+                    onEdit == null ? null : () => cubit.toggleActive(item),
                 onHistory: () => _showHistory(context, cubit, item),
               ))
           .toList(growable: false);
-      if (compact) {
-        return ListView.separated(
-          padding: EdgeInsets.zero,
-          itemCount: rows.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (_, index) => rows[index],
-        );
-      }
-      return SingleChildScrollView(
-        child: Column(
-          children: rows,
-        ),
-      );
+      return Column(children: rows);
     });
   }
 
@@ -272,8 +276,8 @@ class _ScheduleRow extends StatelessWidget {
 
   final SpecialSchedule schedule;
   final bool compact;
-  final VoidCallback onEdit;
-  final VoidCallback onToggle;
+  final VoidCallback? onEdit;
+  final VoidCallback? onToggle;
   final VoidCallback onHistory;
 
   @override
@@ -286,7 +290,8 @@ class _ScheduleRow extends StatelessWidget {
       children: [
         Row(children: [
           Text(date,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           const SizedBox(width: 10),
           _Tag(
             label: schedule.isSplit ? '2 turnos' : '1 turno',
@@ -305,35 +310,37 @@ class _ScheduleRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           schedule.isSplit
-              ? 'Tolerancias: ${schedule.entryTolerance} / ${schedule.exitTolerance} / '
-                  '${schedule.secondEntryTolerance} / ${schedule.secondExitTolerance} min'
-              : 'Tolerancias: ingreso ${schedule.entryTolerance} min · salida ${schedule.exitTolerance} min',
+              ? 'Tolerancias de entrada: ${schedule.entryTolerance} / ${schedule.secondEntryTolerance} min'
+              : 'Tolerancia de entrada: ${schedule.entryTolerance} min',
           style: const TextStyle(color: UiColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 4),
         Text(schedule.reason,
-            style: const TextStyle(color: UiColors.textSecondary, fontSize: 13)),
+            style:
+                const TextStyle(color: UiColors.textSecondary, fontSize: 13)),
       ],
     );
     final actions = Wrap(
       spacing: 6,
       runSpacing: 6,
       children: [
-        IconButton(
-          tooltip: 'Editar',
-          onPressed: onEdit,
-          icon: const Icon(Icons.edit_outlined, size: 19),
-        ),
-        IconButton(
-          tooltip: schedule.isActive ? 'Desactivar' : 'Activar',
-          onPressed: onToggle,
-          icon: Icon(
-            schedule.isActive
-                ? Icons.toggle_off_outlined
-                : Icons.toggle_on_outlined,
-            size: 19,
+        if (onEdit != null)
+          IconButton(
+            tooltip: 'Editar',
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 19),
           ),
-        ),
+        if (onToggle != null)
+          IconButton(
+            tooltip: schedule.isActive ? 'Desactivar' : 'Activar',
+            onPressed: onToggle,
+            icon: Icon(
+              schedule.isActive
+                  ? Icons.toggle_off_outlined
+                  : Icons.toggle_on_outlined,
+              size: 19,
+            ),
+          ),
         IconButton(
           tooltip: 'Historial',
           onPressed: onHistory,

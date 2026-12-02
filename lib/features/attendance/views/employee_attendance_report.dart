@@ -11,7 +11,6 @@ import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 import '../models/attendance_presentation.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/marks_activation_dialog.dart';
-import 'journal_control.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
   const EmployeeAttendanceReport({required this.employeeId, super.key});
@@ -30,19 +29,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   bool _loading = false;
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
-  bool _singleShift = false;
-  // Jornada de varios días: un único bloque de trabajo con fecha y hora de
-  // inicio y de fin, que puede cruzar la medianoche.
   bool _multiDay = false;
-  late DateTime _intervalStart;
-  late DateTime _intervalEnd;
-  final _tolerances = List<int>.filled(4, 5);
-  final _times = [
-    const TimeOfDay(hour: 8, minute: 0),
-    const TimeOfDay(hour: 12, minute: 0),
-    const TimeOfDay(hour: 14, minute: 0),
-    const TimeOfDay(hour: 18, minute: 0)
-  ];
 
   @override
   void initState() {
@@ -50,59 +37,46 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final now = DateTime.now();
     _from = DateTime(now.year, now.month);
     _to = DateTime(now.year, now.month + 1, 0);
-    _intervalStart = DateTime(now.year, now.month, now.day, 8);
-    _intervalEnd = DateTime(now.year, now.month, now.day, 18);
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final query = GoRouter.maybeOf(context) == null
+          ? const <String, String>{}
+          : GoRouterState.of(context).uri.queryParameters;
+      final from = DateTime.tryParse(query['desde'] ?? '');
+      final to = DateTime.tryParse(query['hasta'] ?? '');
+      if (from != null &&
+          to != null &&
+          !from.isAfter(to) &&
+          from.year >= 1901 &&
+          to.year <= 9998) {
+        _from = from;
+        _to = to;
+      }
+      _load();
+    });
   }
 
   Future<void> _load() async {
     if (_loading) return;
-    setState(() => _error = null);
-    if (_multiDay) return _loadInterval();
     final days = DateTime.utc(_to.year, _to.month, _to.day)
         .difference(DateTime.utc(_from.year, _from.month, _from.day))
         .inDays;
-    if (days < 0 || days > 366) {
-      setState(() => _error = 'Seleccione un rango válido de hasta 367 días.');
+    if (days < (_multiDay ? 1 : 0) || days > (_multiDay ? 31 : 366)) {
+      setState(() => _error = _multiDay
+          ? 'Seleccione fechas distintas para un intervalo de hasta 31 días.'
+          : 'Seleccione un rango válido de hasta 367 días.');
       return;
     }
-    if (_tolerances.take(_singleShift ? 2 : 4).any((value) => value < 0)) {
-      setState(
-          () => _error = 'Las tolerancias deben ser enteros no negativos.');
-      return;
-    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final repository = sl<AttendanceRepository>();
     final format = DateFormat('yyyy-MM-dd');
-    final first = _times[0].hour * 60 + _times[0].minute;
-    final second = _times[1].hour * 60 + _times[1].minute;
-    final third = _times[2].hour * 60 + _times[2].minute;
-    final fourth = _times[3].hour * 60 + _times[3].minute;
-    if (_singleShift
-        ? first >= second
-        : !(first < second && second < third && third < fourth)) {
-      setState(() => _error = _singleShift
-          ? 'La hora de salida debe ser posterior a la hora de entrada.'
-          : 'La jornada debe mantener el orden de entrada y salida.');
-      return;
-    }
-    setState(() => _loading = true);
-    String clock(TimeOfDay value) =>
-        '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-    final evaluation = <String, Object?>{
-      'single_shift': _singleShift,
-      'morning_start': clock(_times[0]),
-      'morning_end': clock(_times[1]),
-      'morning_start_tolerance': _tolerances[0],
-      'morning_end_tolerance': _tolerances[1],
-      if (!_singleShift) ...{
-        'afternoon_start': clock(_times[2]),
-        'afternoon_end': clock(_times[3]),
-        'afternoon_start_tolerance': _tolerances[2],
-        'afternoon_end_tolerance': _tolerances[3],
-      },
-    };
-    final response = await sl<AttendanceRepository>().reportRange(
-        widget.employeeId, format.format(_from), format.format(_to),
-        evaluation: evaluation);
+    final response = _multiDay
+        ? await repository.reportInterval(widget.employeeId, _from, _to)
+        : await repository.reportRange(
+            widget.employeeId, format.format(_from), format.format(_to));
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -112,81 +86,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     });
   }
 
-  /// Informe de una jornada de varios días: se evalúa como un solo bloque.
-  Future<void> _loadInterval() async {
-    if (!_intervalEnd.isAfter(_intervalStart)) {
-      setState(() => _error =
-          'La hora de fin de la jornada debe ser posterior a la de inicio.');
-      return;
-    }
-    if (_intervalEnd.difference(_intervalStart).inDays > 31) {
-      setState(() => _error =
-          'La jornada de varios días no puede superar 31 días.');
-      return;
-    }
-    if (_tolerances[0] < 0 || _tolerances[3] < 0) {
-      setState(
-          () => _error = 'Las tolerancias deben ser enteros no negativos.');
-      return;
-    }
-    setState(() => _loading = true);
-    final response = await sl<AttendanceRepository>().reportInterval(
-        widget.employeeId, _intervalStart, _intervalEnd,
-        startTolerance: _tolerances[0], endTolerance: _tolerances[3]);
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      response.when(
-          ok: (value) => _report = value,
-          err: (failure) => _error = failure.message);
-    });
-  }
-
-  Future<void> _pickIntervalStart() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _intervalStart,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      locale: const Locale('es', 'BO'),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_intervalStart),
-      builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-          child: child!),
-    );
-    if (!mounted) return;
-    setState(() => _intervalStart = DateTime(
-        date.year, date.month, date.day, time?.hour ?? _intervalStart.hour,
-        time?.minute ?? _intervalStart.minute));
-  }
-
-  Future<void> _pickIntervalEnd() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _intervalEnd,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      locale: const Locale('es', 'BO'),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_intervalEnd),
-      builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-          child: child!),
-    );
-    if (!mounted) return;
-    setState(() => _intervalEnd = DateTime(
-        date.year, date.month, date.day, time?.hour ?? _intervalEnd.hour,
-        time?.minute ?? _intervalEnd.minute));
-  }
-
-  Future<void> _pickRange() async {    final value = await showDateRangePicker(
+  Future<void> _pickRange() async {
+    final value = await showDateRangePicker(
         context: context,
         initialDateRange: DateTimeRange(start: _from, end: _to),
         firstDate: DateTime(1901),
@@ -200,44 +101,10 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     setState(() {
       _from = value.start;
       _to = value.end;
+      _report = null;
+      _error = null;
     });
   }
-
-  Future<void> _pickTime(int index) async {
-    final value = await showTimePicker(
-        context: context,
-        initialTime: _times[index],
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-            child: child!));
-    if (value != null && mounted) setState(() => _times[index] = value);
-  }
-
-  Widget _scheduleControls(List<int> indexes) => LayoutBuilder(
-        builder: (context, constraints) {
-          final controlWidth = (constraints.maxWidth - 8) / 2;
-          return Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final index in indexes)
-                JournalControl(
-                  key: ValueKey(
-                      'journal-${_singleShift ? 'single' : 'two'}-$index'),
-                  width: controlWidth,
-                  label: const ['Entrada', 'Salida'][index % 2],
-                  value: _times[index],
-                  tolerance: _tolerances[index],
-                  disabled: _loading,
-                  onTime: () => _pickTime(index),
-                  onTolerance: (value) => setState(() {
-                    _tolerances[index] = int.tryParse(value) ?? -1;
-                  }),
-                ),
-            ],
-          );
-        },
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +128,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 style: TextButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
-                onPressed: () => context.go(Routes.attendance),
+                onPressed: () =>
+                    context.go(Uri(path: Routes.attendance, queryParameters: {
+                      'desde': DateFormat('yyyy-MM-dd').format(_from),
+                      'hasta': DateFormat('yyyy-MM-dd').format(_to),
+                    }).toString()),
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Volver a funcionarios'))),
         const SizedBox(height: 4),
@@ -278,160 +149,62 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   _ReportHeading(period: report?.period),
                   const Divider(height: 18),
                   if (employee != null) ...[
-                    EmployeePhotoAvatar(employeeId: widget.employeeId, name: employee.name, radius: 30),
+                    EmployeePhotoAvatar(
+                        employeeId: widget.employeeId,
+                        name: employee.name,
+                        radius: 30),
                     const SizedBox(height: 8),
                     _ReportFields(fields: [
                       ('Funcionario', employee.name),
                       ('CI', employee.document ?? '—'),
                       ('Cargo', employee.position ?? '—'),
                       ('Unidad / área', employee.unit ?? '—'),
-                      ('Turno', shifts.isEmpty ? '—' : shifts.join(', ')),
+                      (
+                        'Turno',
+                        shifts.isEmpty
+                            ? 'Sin turno asignado'
+                            : shifts.join(', ')
+                      ),
                     ]),
                     const SizedBox(height: 10),
                   ],
-                  LayoutBuilder(builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final groups = _singleShift
-                        ? <(String, List<int>)>[
-                            ('Jornada única', const [0, 1])
-                          ]
-                        : <(String, List<int>)>[
-                            ('Primera jornada', const [0, 1]),
-                            ('Segunda jornada', const [2, 3]),
-                          ];
-                    final groupWidth = width < 600
-                        ? width
-                        : ((width - 12) / 2).clamp(300.0, 460.0).toDouble();
-                    final periodWidth = width < 600 ? width : 230.0;
-                    return Wrap(
-                      spacing: 10,
+                  Wrap(
+                      spacing: 12,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey('attendance-date-range'),
+                          onPressed: _loading ? null : _pickRange,
+                          icon: const Icon(Icons.date_range, size: 19),
+                          label: Text(
+                              '${DateFormat('dd/MM/yyyy').format(_from)} – '
+                              '${DateFormat('dd/MM/yyyy').format(_to)}'),
+                        ),
                         SizedBox(
-                          width: width < 600 ? width : 230,
-                          child: Row(children: [
-                            Checkbox(
+                            width: 230,
+                            child: CheckboxListTile(
                               key: const ValueKey('multi-day-toggle'),
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: const Text('Jornada de varios días'),
                               value: _multiDay,
-                              visualDensity: VisualDensity.compact,
                               onChanged: _loading
                                   ? null
                                   : (value) => setState(() {
                                         _multiDay = value ?? false;
+                                        _report = null;
                                         _error = null;
                                       }),
-                            ),
-                            const Expanded(
-                                child: Text('Jornada de varios días')),
-                          ]),
-                        ),
-                        if (_multiDay) ...[
-                          SizedBox(
-                            width: width < 600 ? width : 230,
-                            child: _MomentField(
-                              label: 'Inicio de la jornada',
-                              value: _intervalStart,
-                              onTap: _pickIntervalStart,
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? width : 230,
-                            child: _MomentField(
-                              label: 'Fin de la jornada',
-                              value: _intervalEnd,
-                              onTap: _pickIntervalEnd,
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? width : 300,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('TOLERANCIAS',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: theme.colorScheme.primary)),
-                                const SizedBox(height: 3),
-                                _scheduleControls(const [0, 3]),
-                              ],
-                            ),
-                          ),
-                        ] else ...[
-                          SizedBox(
-                            width: periodWidth,
-                            child: InkWell(
-                              key: const ValueKey('attendance-date-range'),
-                              onTap: _loading ? null : _pickRange,
-                              child: InputDecorator(
-                                decoration: const InputDecoration(
-                                  labelText: 'Periodo de consulta',
-                                  prefixIcon: Icon(Icons.date_range, size: 19),
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 9),
-                                ),
-                                child: Text(
-                                  '${DateFormat('dd/MM/yyyy', 'es_BO').format(_from)} — '
-                                  '${DateFormat('dd/MM/yyyy', 'es_BO').format(_to)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? width : 180,
-                            child: Row(children: [
-                              Checkbox(
-                                key: const ValueKey('single-shift-toggle'),
-                                value: _singleShift,
-                                visualDensity: VisualDensity.compact,
-                                onChanged: _loading
-                                    ? null
-                                    : (value) => setState(
-                                        () => _singleShift = value ?? false),
-                              ),
-                              const Expanded(child: Text('Una sola jornada')),
-                            ]),
-                          ),
-                          for (final (label, indexes) in groups)
-                            SizedBox(
-                              width: groupWidth,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(label.toUpperCase(),
-                                      style: theme.textTheme.labelSmall?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: theme.colorScheme.primary)),
-                                  const SizedBox(height: 3),
-                                  _scheduleControls(indexes),
-                                ],
-                              ),
-                            ),
-                        ],
-                        SizedBox(
-                          // Fuerza la acción a una fila propia, debajo de la
-                          // configuración, tanto en escritorio como en móvil.
-                          width: width,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: FilledButton.icon(
-                              onPressed: _loading ? null : _load,
-                              style: FilledButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 10)),
-                              icon: const Icon(Icons.search, size: 18),
-                              label: const Text('Consultar'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
+                            )),
+                      ]),
+                  Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.search, size: 18),
+                        label: const Text('Consultar'),
+                      )),
                   const SizedBox(height: 12),
                   if (_loading)
                     const LinearProgressIndicator()
@@ -452,10 +225,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                           setState(() => _showEmptyDays = value),
                     ),
                     const SizedBox(height: 8),
+                    _ScheduledHours(days: allDays),
                     _DailyReportTable(
                         days: visibleDays,
                         singleShift: report.singleShift,
-                        multiDay: _multiDay,
+                        multiDay: report.days.any((day) => day.crossDay),
                         onMarksChanged: _load),
                     const SizedBox(height: 16),
                     Text('INDICADORES DEL PERÍODO',
@@ -778,7 +552,10 @@ class _DailyReportTable extends StatelessWidget {
                             ' — ${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.last)}'
                         : attendanceDate(day.date))),
                     for (final stamp in singleShift
-                        ? [day.morningEntry, day.finalExit]
+                        ? [
+                            day.morningEntry ?? day.afternoonEntry,
+                            day.finalExit ?? day.morningExit
+                          ]
                         : [
                             day.morningEntry,
                             day.morningExit,
@@ -820,35 +597,46 @@ class _DailyReportTable extends StatelessWidget {
       });
 }
 
-/// Campo de fecha y hora para la jornada de varios días.
-class _MomentField extends StatelessWidget {
-  const _MomentField({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final DateTime value;
-  final VoidCallback onTap;
+class _ScheduledHours extends StatelessWidget {
+  const _ScheduledHours({required this.days});
+  final List<ServerAttendanceDay> days;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: label,
-            prefixIcon: const Icon(Icons.schedule_outlined, size: 19),
-            border: const OutlineInputBorder(),
-            isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+  Widget build(BuildContext context) {
+    final groups = <String, List<DateTime>>{};
+    for (final day in days) {
+      if (day.expectedTimes.isEmpty) continue;
+      final hours = day.expectedTimes
+          .map((value) =>
+              DateFormat(day.crossDay ? 'dd/MM/yyyy HH:mm' : 'HH:mm')
+                  .format(value))
+          .toList();
+      final blocks = [
+        for (var i = 0; i + 1 < hours.length; i += 2)
+          '${hours[i]}–${hours[i + 1]}'
+              '${i ~/ 2 < day.entryTolerances.length ? ' (entrada +${day.entryTolerances[i ~/ 2]} min)' : ''}',
+      ];
+      final description =
+          '${day.shift} · ${blocks.length == 1 ? 'Una jornada' : 'Dos jornadas'} · ${blocks.join(' / ')}';
+      groups.putIfAbsent(description, () => []).add(day.date);
+    }
+    if (groups.isEmpty) return const SizedBox.shrink();
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      initiallyExpanded: groups.length == 1,
+      title: const Text('Horarios programados'),
+      children: [
+        for (final group in groups.entries)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(group.key),
+            subtitle: groups.length == 1
+                ? null
+                : Text(group.value
+                    .map((day) => DateFormat('dd/MM').format(day))
+                    .join(', ')),
           ),
-          child: Text(
-            DateFormat('dd/MM/yyyy HH:mm').format(value),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      );
+      ],
+    );
+  }
 }

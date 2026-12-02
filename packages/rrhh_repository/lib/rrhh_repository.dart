@@ -19,3 +19,4 @@ export 'src/features/organization/repository/positions_admin_repository.dart';
 export 'src/core/entities/admin_page.dart';
 export 'src/features/authentication/authentication.dart';
 export 'src/features/biometric_import/biometric_import.dart';
+export 'src/features/attendance/entities/work_shift.dart';

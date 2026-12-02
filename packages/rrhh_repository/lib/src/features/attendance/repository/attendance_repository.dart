@@ -1,6 +1,7 @@
 import 'package:failures/failures.dart';
 import 'package:rrhh_api/rrhh_api.dart';
 import '../entities/attendance_models.dart';
+import '../entities/work_shift.dart';
 
 class AttendanceRepository {
   AttendanceRepository({required AttendanceApi api}) : _api = api;
@@ -58,11 +59,45 @@ class AttendanceRepository {
               month: filter.month)));
 
   Future<Result<AttendanceReport, Failure>> reportRange(
-          String id, String from, String to, {Map<String, Object?> evaluation = const {}}) =>
+          String id, String from, String to,
+          {Map<String, Object?> evaluation = const {}}) =>
       _read(
           'reportRange',
-          () async => AttendanceReport.fromJson(
-              await _api.reportRange(employeeId: id, from: from, to: to, evaluation: evaluation)));
+          () async => AttendanceReport.fromJson(await _api.reportRange(
+              employeeId: id, from: from, to: to, evaluation: evaluation)));
+
+  Future<Result<List<WorkShift>, Failure>> workShifts() => _read('workShifts',
+      () async => (await _api.workShifts()).map(WorkShift.fromJson).toList());
+
+  Future<Result<WorkShift, Failure>> saveShift(
+          String? id, Map<String, Object?> values) =>
+      _read('saveShift',
+          () async => WorkShift.fromJson(await _api.saveShift(id, values)));
+
+  Future<Result<WorkShift, Failure>> setShiftActive(String id, bool active) =>
+      _read(
+          'setShiftActive',
+          () async =>
+              WorkShift.fromJson(await _api.setShiftActive(id, active)));
+
+  Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments({
+    String? employeeId,
+    String? from,
+    String? to,
+  }) =>
+      _read(
+          'shiftAssignments',
+          () async => (await _api.shiftAssignments(
+                  employeeId: employeeId, from: from, to: to))
+              .map(EmployeeShiftAssignment.fromJson)
+              .toList());
+
+  Future<Result<void, Failure>> changeShift(String employeeId, String? shiftId,
+          {String? effectiveFrom}) =>
+      _read('changeShift', () async {
+        await _api.changeShift(employeeId, shiftId,
+            effectiveFrom: effectiveFrom);
+      });
 
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
@@ -75,16 +110,16 @@ class AttendanceRepository {
   }) =>
       _read(
           'specialSchedules',
-          () async => List.unmodifiable((await _api.specialSchedules(
-                  from: from, to: to, active: active))
-              .map(SpecialSchedule.fromJson)));
+          () async => List.unmodifiable(
+              (await _api.specialSchedules(from: from, to: to, active: active))
+                  .map(SpecialSchedule.fromJson)));
 
   Future<Result<SpecialSchedule, Failure>> createSpecialSchedule(
           Map<String, Object?> values) =>
       _read(
           'createSpecialSchedule',
-          () async =>
-              SpecialSchedule.fromJson(await _api.createSpecialSchedule(values)));
+          () async => SpecialSchedule.fromJson(
+              await _api.createSpecialSchedule(values)));
 
   Future<Result<SpecialSchedule, Failure>> updateSpecialSchedule(
           String id, Map<String, Object?> values) =>
@@ -104,8 +139,8 @@ class AttendanceRepository {
           String id) =>
       _read(
           'specialScheduleHistory',
-          () async => List.unmodifiable(
-              (await _api.specialScheduleHistory(id)).map(SpecialScheduleAudit.fromJson)));
+          () async => List.unmodifiable((await _api.specialScheduleHistory(id))
+              .map(SpecialScheduleAudit.fromJson)));
 
   static String _moment(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-'
@@ -137,5 +172,6 @@ class AttendanceRepository {
   }) =>
       _read(
           'setRecordActivation',
-          () async => _api.setRecordActivation(recordId, isActive, reason: reason));
+          () async =>
+              _api.setRecordActivation(recordId, isActive, reason: reason));
 }

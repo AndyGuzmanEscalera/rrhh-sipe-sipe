@@ -37,6 +37,8 @@ class _AttendanceEmployees extends Fake implements EmployeesAdminRepository {
     String? unitId,
     String? positionId,
     bool availableForUser = false,
+    String? contractType,
+    bool contractTypeUnspecified = false,
     String? exceptUserId,
   }) async {
     queries.add(search);
@@ -62,6 +64,14 @@ class _AttendanceEmployees extends Fake implements EmployeesAdminRepository {
 }
 
 class _AttendanceRange extends Fake implements AttendanceRepository {
+  @override
+  Future<Result<List<WorkShift>, Failure>> workShifts() async => ok([]);
+
+  @override
+  Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments(
+          {String? employeeId, String? from, String? to}) async =>
+      ok([]);
+
   final requests = <(String, String, String)>[];
   bool empty = false;
   bool fail = false;
@@ -109,6 +119,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Cargo de prueba'), findsOneWidget);
     expect(find.textContaining('Unidad de prueba'), findsOneWidget);
+    await tester.ensureVisible(find.byType(TextField));
     await tester.enterText(find.byType(TextField), '007');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
@@ -203,7 +214,9 @@ void main() {
           isTrue);
       if (option.menu == MenuEnum.biometricImport ||
           option.menu == MenuEnum.employees ||
-          option.menu == MenuEnum.attendance) {
+          option.menu == MenuEnum.attendance ||
+          option.menu == MenuEnum.shifts ||
+          option.menu == MenuEnum.institutionalCalendar) {
         expect(find.text('Acceso restringido'), findsOneWidget);
       } else if (option.menu != MenuEnum.dashboard) {
         expect(find.text('Próximamente'), findsOneWidget);

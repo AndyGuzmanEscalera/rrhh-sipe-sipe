@@ -9,6 +9,7 @@ class Routes {
   static const employees = '/funcionarios';
   static const reports = '/reportes';
   static const settings = '/configuracion';
+  static const shifts = '/turnos';
   static const institutionalCalendar = '/calendario-institucional';
   static String attendanceEmployee(String id) =>
       '$attendance/${Uri.encodeComponent(id)}';
@@ -23,6 +24,7 @@ class Routes {
     employees,
     reports,
     settings,
+    shifts,
     institutionalCalendar,
   };
 }

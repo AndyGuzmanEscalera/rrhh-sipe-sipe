@@ -5,6 +5,10 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     this.units = const [],
     this.positions = const [],
     this.catalogLoaded = false,
+    this.shifts = const [],
+    this.assignments = const [],
+    this.shiftSelection = 'none',
+    this.shiftError = '',
     this.dialogMessage = const DialogMessage.empty(),
     this.generalStatus = GeneralStatus.initial,
   });
@@ -12,6 +16,9 @@ class UpsertEmployeesState extends Equatable implements StatusState {
   final List<repo.OrganizationalUnitAdmin> units;
   final List<repo.PositionAdmin> positions;
   final bool catalogLoaded;
+  final List<repo.WorkShift> shifts;
+  final List<repo.EmployeeShiftAssignment> assignments;
+  final String shiftSelection, shiftError;
 
   bool get catalogReady =>
       catalogLoaded && units.isNotEmpty && positions.isNotEmpty;
@@ -26,6 +33,10 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     List<repo.OrganizationalUnitAdmin>? units,
     List<repo.PositionAdmin>? positions,
     bool? catalogLoaded,
+    List<repo.WorkShift>? shifts,
+    List<repo.EmployeeShiftAssignment>? assignments,
+    String? shiftSelection,
+    String? shiftError,
     DialogMessage? dialogMessage,
     GeneralStatus? generalStatus,
   }) {
@@ -33,6 +44,10 @@ class UpsertEmployeesState extends Equatable implements StatusState {
       units: units ?? this.units,
       positions: positions ?? this.positions,
       catalogLoaded: catalogLoaded ?? this.catalogLoaded,
+      shifts: shifts ?? this.shifts,
+      assignments: assignments ?? this.assignments,
+      shiftSelection: shiftSelection ?? this.shiftSelection,
+      shiftError: shiftError ?? this.shiftError,
       dialogMessage: dialogMessage ?? this.dialogMessage,
       generalStatus: generalStatus ?? this.generalStatus,
     );
@@ -43,6 +58,10 @@ class UpsertEmployeesState extends Equatable implements StatusState {
         units,
         positions,
         catalogLoaded,
+        shifts,
+        assignments,
+        shiftSelection,
+        shiftError,
         dialogMessage,
         generalStatus,
       ];

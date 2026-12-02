@@ -53,7 +53,7 @@ class AttendanceApi {
   }) =>
       _api.requestWithoutBodyLogging(Endpoints.attendanceReport(employeeId),
           method: 'GET',
-          queryParameters: {'date_from': from, 'date_to': to, ...evaluation},
+          queryParameters: {'date_from': from, 'date_to': to},
           operation: 'attendance.reportRange',
           receiveTimeout: const Duration(seconds: 90));
 
@@ -75,6 +75,45 @@ class AttendanceApi {
           },
           operation: 'attendance.reportInterval',
           receiveTimeout: const Duration(seconds: 90));
+
+  static const _shifts = '/rrhh/work-shifts';
+  static const _assignments = '/rrhh/employee-shift-assignments';
+
+  Future<List<Map<String, dynamic>>> workShifts() =>
+      _api.getList(_shifts, operation: 'shifts.list');
+
+  Future<Map<String, dynamic>> saveShift(
+          String? id, Map<String, Object?> data) =>
+      id == null
+          ? _api.post(_shifts, data: data, operation: 'shifts.create')
+          : _api.put('$_shifts/$id', data: data, operation: 'shifts.update');
+
+  Future<Map<String, dynamic>> setShiftActive(String id, bool active) =>
+      _api.post('$_shifts/$id/state',
+          data: {'is_active': active}, operation: 'shifts.state');
+
+  Future<List<Map<String, dynamic>>> shiftAssignments({
+    String? employeeId,
+    String? from,
+    String? to,
+  }) =>
+      _api.getList(
+          employeeId == null ? _assignments : '$_assignments/$employeeId',
+          queryParameters: {
+            if (from != null) 'date_from': from,
+            if (to != null) 'date_to': to,
+          },
+          operation: 'shifts.assignments');
+
+  Future<Map<String, dynamic>> changeShift(String employeeId, String? shiftId,
+          {String? effectiveFrom}) =>
+      _api.requestWithoutBodyLogging('$_assignments/$employeeId',
+          method: 'PUT',
+          operation: 'shifts.assign',
+          data: {
+            'shift_id': shiftId,
+            if (effectiveFrom != null) 'effective_from': effectiveFrom
+          });
 
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
@@ -118,11 +157,13 @@ class AttendanceApi {
   // ------------------------------------------------------------------
 
   Future<Map<String, dynamic>> setRecordActivation(
-          String recordId, bool isActive, {String? reason}) =>
+          String recordId, bool isActive,
+          {String? reason}) =>
       _api.put(Endpoints.attendanceRecordActivation(recordId),
           data: {
             'is_active': isActive,
-            if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+            if (reason != null && reason.trim().isNotEmpty)
+              'reason': reason.trim(),
           },
           operation: 'attendance.recordActivation');
 }

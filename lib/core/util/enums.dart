@@ -10,4 +10,5 @@ enum MenuEnum {
   reports,
   settings,
   institutionalCalendar,
+  shifts,
 }

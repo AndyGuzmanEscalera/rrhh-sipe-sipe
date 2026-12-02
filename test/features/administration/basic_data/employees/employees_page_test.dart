@@ -37,6 +37,8 @@ class _Repository extends Fake implements EmployeesAdminRepository {
       String? unitId,
       String? positionId,
       bool availableForUser = false,
+      String? contractType,
+      bool contractTypeUnspecified = false,
       String? exceptUserId}) async {
     listCalls++;
     query = search;

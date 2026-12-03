@@ -6,14 +6,14 @@ import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 
 import '../models/attendance_presentation.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/marks_activation_dialog.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
-  const EmployeeAttendanceReport({required this.employeeId, this.shiftId, super.key});
+  const EmployeeAttendanceReport(
+      {required this.employeeId, this.shiftId, super.key});
   final String employeeId;
   final String? shiftId;
 
@@ -31,6 +31,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
   String? _selectedShiftId;
+  WorkShift? _selectedShift;
 
   @override
   void initState() {
@@ -45,6 +46,15 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           ? const <String, String>{}
           : GoRouterState.of(context).uri.queryParameters;
       _selectedShiftId ??= query['shift_id'];
+      if (_selectedShiftId != null) {
+        sl<AttendanceRepository>().workShifts().then((result) {
+          if (!mounted) return;
+          setState(() => _selectedShift = result
+              .valueOrNull()
+              ?.where((shift) => shift.id == _selectedShiftId)
+              .firstOrNull);
+        });
+      }
       final from = DateTime.tryParse(query['desde'] ?? '');
       final to = DateTime.tryParse(query['hasta'] ?? '');
       if (from != null &&
@@ -62,7 +72,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   Future<void> _load() async {
     if (_loading) return;
     final days = DateTime.utc(_to.year, _to.month, _to.day)
-        .difference(DateTime.utc(_from.year, _from.month, _from.day)).inDays;
+        .difference(DateTime.utc(_from.year, _from.month, _from.day))
+        .inDays;
     if (days < 0 || days > 366) {
       setState(() => _error = 'Seleccione un rango válido de hasta 367 días.');
       return;
@@ -74,10 +85,10 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final repository = sl<AttendanceRepository>();
     final format = DateFormat('yyyy-MM-dd');
     final response = await repository.reportRange(
-            widget.employeeId, format.format(_from), format.format(_to),
-            evaluation: {
-              if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
-            });
+        widget.employeeId, format.format(_from), format.format(_to),
+        evaluation: {
+          if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
+        });
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -131,11 +142,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
                 onPressed: () =>
                     context.go(Uri(path: Routes.attendance, queryParameters: {
-                      if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
+                      if (_selectedShiftId != null)
+                        'shift_id': _selectedShiftId!,
                     }).toString()),
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Volver a funcionarios'))),
-        const SizedBox(height: 4),
         DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
@@ -147,13 +158,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _ReportHeading(period: report?.period),
-                  const Divider(height: 18),
+                  const Divider(height: 12),
                   if (employee != null) ...[
-                    EmployeePhotoAvatar(
-                        employeeId: widget.employeeId,
-                        name: employee.name,
-                        radius: 30),
-                    const SizedBox(height: 8),
                     _ReportFields(fields: [
                       ('Funcionario', employee.name),
                       ('CI', employee.document ?? '—'),
@@ -161,13 +167,16 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       ('Unidad / área', employee.unit ?? '—'),
                       (
                         'Turno',
-                        shifts.isEmpty
-                            ? 'Sin turno asignado'
-                            : shifts.join(', ')
+                        _selectedShift?.name ??
+                            (shifts.isEmpty ? '—' : shifts.join(', '))
                       ),
                     ]),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                   ],
+                  if (_selectedShift case final shift?)
+                    for (final block in shift.blocks)
+                      Text('${block.entry}–${block.exit} · '
+                          '${block.tolerance == null ? 'Tolerancia general' : 'Entrada +${block.tolerance} min'}'),
                   Wrap(
                       spacing: 12,
                       runSpacing: 8,
@@ -183,13 +192,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                         ),
                       ]),
                   Align(
-                      alignment: Alignment.centerRight,
+                      alignment: Alignment.centerLeft,
                       child: FilledButton.icon(
                         onPressed: _loading ? null : _load,
                         icon: const Icon(Icons.search, size: 18),
                         label: const Text('Consultar'),
                       )),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
                   if (_loading)
                     const LinearProgressIndicator()
                   else if (_error != null)
@@ -441,7 +450,7 @@ class _EmptyDaysToggle extends StatelessWidget {
   }
 }
 
-class _DailyReportTable extends StatelessWidget {
+class _DailyReportTable extends StatefulWidget {
   const _DailyReportTable({
     required this.days,
     required this.singleShift,
@@ -455,6 +464,19 @@ class _DailyReportTable extends StatelessWidget {
   /// Recalcula el informe tras activar o desactivar una marcación.
   final Future<void> Function()? onMarksChanged;
 
+  @override
+  State<_DailyReportTable> createState() => _DailyReportTableState();
+}
+
+class _DailyReportTableState extends State<_DailyReportTable> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   void _showMarks(BuildContext context, ServerAttendanceDay day) {
     // Solo la hora de cada marcación RAW, en orden cronológico y numerada.
     // No se interpretan como entrada ni salida.
@@ -462,123 +484,138 @@ class _DailyReportTable extends StatelessWidget {
         context: context,
         builder: (context) => MarksActivationDialog(
               day: day,
-              onChanged: onMarksChanged ?? () async {},
+              onChanged: widget.onMarksChanged ?? () async {},
             ));
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final theme = Theme.of(context);
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: box.maxWidth),
-            child: DataTable(
-              border: TableBorder.all(color: theme.dividerColor),
-              dataTextStyle: theme.textTheme.bodySmall?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()]),
-              headingTextStyle: theme.textTheme.labelMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-              headingRowColor: WidgetStatePropertyAll(
-                  theme.colorScheme.surfaceContainerHighest),
-              headingRowHeight: 40,
-              dataRowMinHeight: 32,
-              dataRowMaxHeight: double.infinity,
-              columnSpacing: 8,
-              horizontalMargin: 6,
-              columns: [
-                for (final title in [
-                  'Fecha',
-                  if (singleShift) ...[
-                    'Entrada',
-                    'Salida'
-                  ] else ...[
-                    'Entrada 1ra jornada',
-                    'Salida 1ra jornada',
-                    'Entrada 2da jornada',
-                    'Salida 2da jornada',
-                  ],
-                  'Atraso (min)',
-                  'Salida anticipada (min)',
-                  'Ausencia (min)',
-                  'Horas extra (min)',
-                  'Marcaciones',
-                  'Estado',
-                  'Observaciones',
-                  'Evidencia',
-                ])
-                  DataColumn(
-                    numeric: title.endsWith('(min)'),
-                    label: SizedBox(
-                      width: switch (title) {
-                        'Fecha' => multiDay ? 210 : 82,
-                        'Entrada' || 'Salida' => 100,
-                        'Entrada 1ra jornada' ||
-                        'Salida 1ra jornada' ||
-                        'Entrada 2da jornada' ||
-                        'Salida 2da jornada' =>
-                          122,
-                        'Marcaciones' => 82,
-                        'Estado' => 92,
-                        'Observaciones' => 240,
-                        'Evidencia' => 142,
-                        _ => 86,
-                      },
-                      child: Text(title, softWrap: true),
-                    ),
-                  ),
-              ],
-              rows: [
-                for (final day in days)
-                  DataRow(cells: [
-                    DataCell(Text(multiDay && day.expectedTimes.length >= 2
-                        ? '${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.first)}'
-                            ' — ${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.last)}'
-                        : attendanceDate(day.date))),
-                    for (final stamp in singleShift
-                        ? [
-                            day.morningEntry ?? day.afternoonEntry,
-                            day.finalExit ?? day.morningExit
-                          ]
-                        : [
-                            day.morningEntry,
-                            day.morningExit,
-                            day.afternoonEntry,
-                            day.finalExit
-                          ])
-                      DataCell(Text(attendanceTime(stamp))),
-                    for (final minutes in [
-                      day.lateMinutes,
-                      day.earlyMinutes,
-                      day.absenceMinutes,
-                      day.overtimeMinutes
+        final singleShift = widget.singleShift;
+        final multiDay = widget.multiDay;
+        return Scrollbar(
+            controller: _scroll,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: DataTable(
+                  border: TableBorder.all(color: theme.dividerColor),
+                  dataTextStyle: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()]),
+                  headingTextStyle: theme.textTheme.labelMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                  headingRowColor: WidgetStatePropertyAll(
+                      theme.colorScheme.surfaceContainerHighest),
+                  headingRowHeight: 56,
+                  dataRowMinHeight: 32,
+                  dataRowMaxHeight: double.infinity,
+                  columnSpacing: 8,
+                  horizontalMargin: 6,
+                  columns: [
+                    for (final title in [
+                      'Fecha',
+                      if (singleShift) ...[
+                        'Entrada',
+                        'Salida'
+                      ] else ...[
+                        'Entrada 1ra jornada',
+                        'Salida 1ra jornada',
+                        'Entrada 2da jornada',
+                        'Salida 2da jornada',
+                      ],
+                      'Atraso (min)',
+                      'Salida anticipada (min)',
+                      'Ausencia (min)',
+                      'Horas extra (min)',
+                      'Marcaciones',
+                      'Estado',
+                      'Observaciones',
+                      'Evidencia',
                     ])
-                      DataCell(Text(attendanceMinutes(minutes))),
-                    DataCell(Text('${day.records.length}')),
-                    DataCell(AttendanceStatusBadge(day.status)),
-                    DataCell(day.incidents.isEmpty
-                        ? const Text('—')
-                        : SizedBox(
-                            width: 240,
-                            child: Text(
-                              day.incidents
-                                  .map((incident) => incident.description)
-                                  .join('; '),
-                              softWrap: true,
-                            ),
-                          )),
-                    DataCell(day.records.isEmpty
-                        ? const Text('—')
-                        : TextButton(
-                            onPressed: () => _showMarks(context, day),
-                            child: Text(
-                                'Ver marcaciones (${day.records.length})'))),
-                  ]),
-              ],
-            ),
-          ),
-        );
+                      DataColumn(
+                        numeric: title.endsWith('(min)'),
+                        label: SizedBox(
+                          width: switch (title) {
+                            'Fecha' => multiDay ? 210 : 82,
+                            'Entrada' || 'Salida' => 100,
+                            'Entrada 1ra jornada' ||
+                            'Salida 1ra jornada' ||
+                            'Entrada 2da jornada' ||
+                            'Salida 2da jornada' =>
+                              122,
+                            'Marcaciones' => 82,
+                            'Estado' => 92,
+                            'Observaciones' => 240,
+                            'Evidencia' => 142,
+                            'Salida anticipada (min)' => 140,
+                            _ => 110,
+                          },
+                          child: Text(title, softWrap: true),
+                        ),
+                      ),
+                  ],
+                  rows: [
+                    for (final day in widget.days)
+                      DataRow(cells: [
+                        DataCell(Text(multiDay && day.expectedTimes.length >= 2
+                            ? '${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.first)}'
+                                ' — ${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.last)}'
+                            : attendanceDate(day.date))),
+                        for (final stamp in singleShift
+                            ? [
+                                day.morningEntry ?? day.afternoonEntry,
+                                day.finalExit ?? day.morningExit
+                              ]
+                            : [
+                                day.morningEntry,
+                                day.morningExit,
+                                day.afternoonEntry,
+                                day.finalExit
+                              ])
+                          DataCell(Text(attendanceTime(stamp))),
+                        for (final minutes in [
+                          day.lateMinutes,
+                          day.earlyMinutes,
+                          day.absenceMinutes,
+                          day.overtimeMinutes
+                        ])
+                          DataCell(Text(attendanceMinutes(minutes))),
+                        DataCell(Text('${day.records.length}')),
+                        DataCell(AttendanceStatusBadge(day.status)),
+                        DataCell(SizedBox(
+                          width: 240,
+                          child: Text(
+                            _observations(day),
+                            softWrap: true,
+                          ),
+                        )),
+                        DataCell(day.records.isEmpty
+                            ? const Text('—')
+                            : TextButton(
+                                onPressed: () => _showMarks(context, day),
+                                child: Text(
+                                    'Ver marcaciones (${day.records.length})'))),
+                      ]),
+                  ],
+                ),
+              ),
+            ));
       });
+
+  String _observations(ServerAttendanceDay day) {
+    final messages = {
+      for (final incident in day.incidents) incident.description,
+      for (final suggestion in day.suggestions) suggestion.description,
+      if (day.pending.contains('attendance_parameters'))
+        'Faltan parámetros de asistencia.',
+      if (day.pending.contains('employee_shift_source'))
+        'Falta seleccionar un turno para evaluar.',
+    };
+    return messages.isEmpty ? '—' : messages.join('\n');
+  }
 }
 
 class _ScheduledHours extends StatelessWidget {

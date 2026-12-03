@@ -32,8 +32,8 @@ String attendanceStatusLabel(String status) =>
       'NORMAL': 'Normal',
       'OBSERVATION': 'Observación',
       'ANOMALY': 'Anomalía',
-      'NO_DATA': 'Sin datos'
-      ,'IN_PROGRESS': 'En curso'
+      'NO_DATA': 'Sin datos',
+      'IN_PROGRESS': 'En curso'
     }[status] ??
     'Sin clasificar';
 Color attendanceStatusColor(String status) => switch (status) {
@@ -50,8 +50,7 @@ String attendanceDependency(String key) =>
           'Semántica del período contractual sin confirmar',
       'employee_contract_assignment':
           'Contratos y asignaciones de funcionarios pendientes',
-      'employee_shift_source':
-          'Turno histórico o calendario laboral sin configurar',
+      'employee_shift_source': 'Falta un horario para evaluar la asistencia',
       'association_windows': 'Ventanas de asociación de marcaciones pendientes',
       'attendance_parameters': 'Parámetros de asistencia sin configurar',
       'biometric_coverage':

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 
 import '../../core/auth/permission_guard.dart';
@@ -125,7 +124,6 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
                 for (final title in [
                   'Turno',
                   'Jornada y tolerancia de entrada',
-                  'Asignados hoy',
                   'Estado'
                 ])
                   DataColumn(label: Text(title)),
@@ -152,13 +150,11 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                              '${shift.blocks.length} jornada(s) · Desde ${DateFormat('dd/MM/yyyy').format(shift.effectiveFrom)}'),
+                          Text('${shift.blocks.length} jornada(s)'),
                           for (final block in shift.blocks)
                             Text(
                                 '${block.entry}–${block.exit} · ${block.tolerance == null ? 'Tolerancia general' : '${block.tolerance} min'}'),
                         ])),
-                    DataCell(Text('${shift.assignedCount}')),
                     DataCell(Text(shift.active ? 'Activo' : 'Inactivo')),
                     if (canManage)
                       DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
@@ -337,11 +333,6 @@ class _ShiftFormState extends State<_ShiftForm> {
                           },
                         ),
                       ],
-                      if (widget.shift != null)
-                        const Padding(
-                            padding: EdgeInsets.only(top: 12),
-                            child: Text(
-                                'El horario actualizado entra en vigencia desde mañana.')),
                       if (_error != null)
                         AttendanceNotice(_error!, error: true),
                     ],

@@ -53,7 +53,11 @@ class AttendanceApi {
   }) =>
       _api.requestWithoutBodyLogging(Endpoints.attendanceReport(employeeId),
           method: 'GET',
-          queryParameters: {'date_from': from, 'date_to': to},
+          queryParameters: {
+            'date_from': from,
+            'date_to': to,
+            ...evaluation,
+          },
           operation: 'attendance.reportRange',
           receiveTimeout: const Duration(seconds: 90));
 

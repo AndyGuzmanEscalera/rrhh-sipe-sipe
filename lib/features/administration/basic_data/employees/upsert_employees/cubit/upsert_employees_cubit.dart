@@ -25,18 +25,11 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
   final repo.PositionsAdminRepository _positionsRepository;
 
   final repo.AttendanceRepository? _attendanceRepository;
-  String _initialShift = 'none';
   String? _createdEmployeeId;
 
   void selectShift(String value) => emit(state.copyWith(shiftSelection: value));
 
-  Future<void> init(
-      {repo.EmployeeAdmin? editing, bool readShifts = false}) async {
-    final shiftsRequest =
-        readShifts ? _attendanceRepository?.workShifts() : null;
-    final assignmentsRequest = readShifts && editing != null
-        ? _attendanceRepository?.shiftAssignments(employeeId: editing.id)
-        : null;
+  Future<void> init({repo.EmployeeAdmin? editing}) async {
     final unitsResult = await _catalog<repo.OrganizationalUnitAdmin>(
         (page) => _unitsRepository.list(
               page: page,
@@ -86,19 +79,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
       return;
     }
 
-    final shifts = await shiftsRequest;
-    final assignments = await assignmentsRequest;
     if (isClosed) return;
-    final history = assignments?.valueOrNull() ?? [];
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    for (final row in history) {
-      if (row.activeOn(today)) _initialShift = row.shiftId;
-    }
-    var shiftError = '';
-    shifts?.when(ok: (_) {}, err: (failure) => shiftError = failure.message);
-    assignments?.when(
-        ok: (_) {}, err: (failure) => shiftError = failure.message);
     final unitsPage = unitsResult.valueOrNull()!;
     final positionsPage = positionsResult.valueOrNull()!;
 
@@ -113,10 +94,6 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           editing: editing,
         ),
         catalogLoaded: true,
-        shifts: shifts?.valueOrNull() ?? [],
-        assignments: history,
-        shiftSelection: _initialShift,
-        shiftError: shiftError,
       ),
     );
   }
@@ -174,7 +151,11 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     await result.when(
       ok: (employee) async {
         _createdEmployeeId = employee.id;
-        await _finishSave(employee.id, 'Funcionario registrado correctamente.');
+        emit(state.copyWith(
+          generalStatus: GeneralStatus.success,
+          dialogMessage: const DialogMessage(
+              title: 'Éxito', message: 'Funcionario registrado correctamente.'),
+        ));
       },
       err: (failure) async {
         emit(
@@ -230,8 +211,10 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
 
     if (isClosed) return;
     await result.when(
-      ok: (_) =>
-          _finishSave(entity.id, 'Funcionario actualizado correctamente.'),
+      ok: (_) => emit(state.copyWith(
+          generalStatus: GeneralStatus.success,
+          dialogMessage: const DialogMessage(
+              title: 'Éxito', message: 'Funcionario actualizado correctamente.'))),
       err: (failure) async {
         emit(
           state.copyWith(
@@ -249,31 +232,6 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     );
   }
 
-  Future<void> _finishSave(String employeeId, String message) async {
-    final repository = _attendanceRepository;
-    if (repository != null && state.shiftSelection != _initialShift) {
-      final wanted = state.shiftSelection;
-      final result = await repository.changeShift(
-          employeeId, wanted == 'none' ? null : wanted);
-      if (isClosed) return;
-      if (result case Err(:final failure)) {
-        emit(state.copyWith(
-          generalStatus: GeneralStatus.error,
-          dialogMessage: DialogMessage(
-            title: 'Asignación pendiente',
-            message: 'Los datos del funcionario se guardaron. '
-                'Puede reintentar el turno desde este formulario. ${failure.message}',
-          ),
-        ));
-        return;
-      }
-      _initialShift = wanted;
-    }
-    emit(state.copyWith(
-      generalStatus: GeneralStatus.success,
-      dialogMessage: DialogMessage(title: 'Éxito', message: message),
-    ));
-  }
 
   List<repo.OrganizationalUnitAdmin> _unitsCatalog({
     required List<repo.OrganizationalUnitAdmin> units,

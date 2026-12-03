@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -20,9 +19,10 @@ class AttendancePage extends StatelessWidget {
       child: employeeId == null
           ? const AttendanceEmployeeList()
           : EmployeeAttendanceReport(
-              key: ValueKey(employeeId), employeeId: employeeId!));
+              key: ValueKey(employeeId),
+              employeeId: employeeId!,
+              shiftId: GoRouterState.of(context).uri.queryParameters['shift_id']));
 }
-
 /// Listado compacto que usa únicamente el catálogo paginado de Correspondencia.
 class AttendanceEmployeeList extends StatefulWidget {
   const AttendanceEmployeeList({super.key});
@@ -41,9 +41,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   String? _unit;
   bool? _active;
   List<WorkShift> _shifts = const [];
-  List<EmployeeShiftAssignment> _assignments = const [];
-  late DateTimeRange _period;
-  final _iso = DateFormat('yyyy-MM-dd');
   String? _error;
   int _request = 0;
   int _page = 1;
@@ -52,25 +49,13 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _period = DateTimeRange(
-        start: DateTime(now.year, now.month),
-        end: DateTime(now.year, now.month + 1, 0));
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final query = GoRouter.maybeOf(context) == null
           ? const <String, String>{}
           : GoRouterState.of(context).uri.queryParameters;
-      final from = DateTime.tryParse(query['desde'] ?? '');
-      final to = DateTime.tryParse(query['hasta'] ?? '');
-      if (from != null &&
-          to != null &&
-          !from.isAfter(to) &&
-          from.year >= 1901 &&
-          to.year <= 9998 &&
-          to.difference(from).inDays <= 366) {
-        _period = DateTimeRange(start: from, end: to);
-      }
+      _shift = query['shift_id'];
       _load();
     });
   }
@@ -84,8 +69,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     final loaded = <EmployeeAdmin>[if (!reloadEmployees) ..._employees];
     final attendance = sl<AttendanceRepository>();
     final shiftsRequest = attendance.workShifts();
-    final assignmentsRequest = attendance.shiftAssignments(
-        from: _iso.format(_period.start), to: _iso.format(_period.end));
     String? error;
     var totalPages = 1;
     if (reloadEmployees) {
@@ -108,10 +91,8 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       }
     }
     final shifts = await shiftsRequest;
-    final assignments = await assignmentsRequest;
     if (error == null) {
       shifts.when(ok: (_) {}, err: (failure) => error = failure.message);
-      assignments.when(ok: (_) {}, err: (failure) => error = failure.message);
     }
     if (!mounted || request != _request) return;
     setState(() {
@@ -119,37 +100,11 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       _error = error;
       if (error == null) {
         _shifts = shifts.valueOrNull()!;
-        _assignments = assignments.valueOrNull()!;
         _employees
           ..clear()
           ..addAll(loaded);
       }
     });
-  }
-
-  Future<void> _pickPeriod() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      initialDateRange: _period,
-      firstDate: DateTime(1901),
-      lastDate: DateTime(9998, 12, 31),
-      helpText: 'Periodo de consulta',
-    );
-    if (picked == null || !mounted) return;
-    if (DateTime.utc(picked.end.year, picked.end.month, picked.end.day)
-            .difference(DateTime.utc(
-                picked.start.year, picked.start.month, picked.start.day))
-            .inDays >
-        366) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Seleccione un periodo de hasta 367 días.')));
-      return;
-    }
-    setState(() {
-      _period = picked;
-      _page = 1;
-    });
-    await _load(reloadEmployees: false);
   }
 
   void _search(String input) {
@@ -187,32 +142,11 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final query = _normalize(_query);
-    final shiftsByEmployee = <String, Set<String>>{};
-    final assigned = <String, List<EmployeeShiftAssignment>>{};
-    for (final item in _assignments) {
-      shiftsByEmployee.putIfAbsent(item.employeeId, () => {}).add(item.shiftId);
-      assigned.putIfAbsent(item.employeeId, () => []).add(item);
-    }
     final units = {
       for (final employee in _employees)
         if (employee.unitId != null)
           employee.unitId!: employee.unitName ?? employee.unitId!,
     };
-    bool hasUnassignedDays(String id) {
-      final rows = (assigned[id] ?? []).toList()
-        ..sort((a, b) => a.from.compareTo(b.from));
-      var cursor = _period.start;
-      for (final row in rows) {
-        if (row.from.isAfter(cursor)) return true;
-        final end = row.to;
-        if (end == null || !end.isBefore(_period.end)) return false;
-        if (!end.isBefore(cursor)) {
-          cursor = DateTime(end.year, end.month, end.day + 1);
-        }
-      }
-      return true;
-    }
-
     final filtered = (query.isEmpty
             ? _employees
             : _employees.where((item) => _matches(item, query)).toList())
@@ -224,11 +158,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         .where((item) =>
             (_unit == null || item.unitId == _unit) &&
             (_active == null || item.isActive == _active))
-        .where((item) =>
-            _shift == null ||
-            (_shift == 'unassigned'
-                ? hasUnassignedDays(item.id)
-                : shiftsByEmployee[item.id]?.contains(_shift) == true))
         .toList();
     final pages = (filtered.length / _pageSize).ceil();
     final current = pages == 0 ? 1 : _page.clamp(1, pages);
@@ -260,20 +189,19 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
             )),
         SizedBox(
             width: 230,
-            child: DropdownButtonFormField<String>(
+            child: DropdownButtonFormField<String?>(
               isExpanded: true,
               value: _shift,
-              decoration: const InputDecoration(labelText: 'Tipo de turno'),
+              decoration: const InputDecoration(labelText: 'Turno para evaluar'),
               items: [
-                const DropdownMenuItem(child: Text('Todos los turnos')),
+                const DropdownMenuItem<String>(value: null, child: Text('Seleccione un turno')),
                 for (final shift in _shifts)
                   DropdownMenuItem(
                       value: shift.id,
                       child: Text(shift.active
                           ? shift.name
                           : '${shift.name} (inactivo)')),
-                const DropdownMenuItem(
-                    value: 'unassigned', child: Text('Sin turno asignado')),
+
               ],
               onChanged: _loading
                   ? null
@@ -319,15 +247,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
             )),
       ]),
       const SizedBox(height: 10),
-      Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _loading ? null : _pickPeriod,
-            icon: const Icon(Icons.date_range),
-            label: Text(
-                'Periodo · ${DateFormat('dd/MM/yyyy').format(_period.start)} – ${DateFormat('dd/MM/yyyy').format(_period.end)}'),
-          )),
-      const SizedBox(height: 10),
       TextField(
         onChanged: _search,
         decoration: const InputDecoration(
@@ -355,17 +274,12 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         for (final employee in visible) ...[
           _AttendanceEmployeeRow(
             employee: employee,
-            shift: [
-              for (final shift in _shifts)
-                if (shiftsByEmployee[employee.id]?.contains(shift.id) == true)
-                  shift.name,
-              if (hasUnassignedDays(employee.id)) 'Sin turno asignado',
-            ].join(' / '),
+            shift: _shifts.where((shift) => shift.id == _shift)
+                .map((shift) => shift.name).firstOrNull ?? 'Turno no seleccionado',
             onTap: () => context.go(Uri(
                 path: Routes.attendanceEmployee(employee.id),
                 queryParameters: {
-                  'desde': _iso.format(_period.start),
-                  'hasta': _iso.format(_period.end),
+                  if (_shift != null) 'shift_id': _shift!,
                 }).toString()),
           ),
           Divider(height: 1, color: theme.dividerColor),
@@ -390,7 +304,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     ]);
   }
 }
-
 class _AttendanceEmployeeRow extends StatelessWidget {
   const _AttendanceEmployeeRow(
       {required this.employee, required this.shift, required this.onTap});
@@ -486,3 +399,4 @@ class _AttendanceEmployeeRow extends StatelessWidget {
         );
       });
 }
+

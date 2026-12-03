@@ -13,8 +13,9 @@ import '../widgets/attendance_common.dart';
 import '../widgets/marks_activation_dialog.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
-  const EmployeeAttendanceReport({required this.employeeId, super.key});
+  const EmployeeAttendanceReport({required this.employeeId, this.shiftId, super.key});
   final String employeeId;
+  final String? shiftId;
 
   @override
   State<EmployeeAttendanceReport> createState() =>
@@ -29,11 +30,12 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   bool _loading = false;
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
-  bool _multiDay = false;
+  String? _selectedShiftId;
 
   @override
   void initState() {
     super.initState();
+    _selectedShiftId = widget.shiftId;
     final now = DateTime.now();
     _from = DateTime(now.year, now.month);
     _to = DateTime(now.year, now.month + 1, 0);
@@ -42,6 +44,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
       final query = GoRouter.maybeOf(context) == null
           ? const <String, String>{}
           : GoRouterState.of(context).uri.queryParameters;
+      _selectedShiftId ??= query['shift_id'];
       final from = DateTime.tryParse(query['desde'] ?? '');
       final to = DateTime.tryParse(query['hasta'] ?? '');
       if (from != null &&
@@ -59,12 +62,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   Future<void> _load() async {
     if (_loading) return;
     final days = DateTime.utc(_to.year, _to.month, _to.day)
-        .difference(DateTime.utc(_from.year, _from.month, _from.day))
-        .inDays;
-    if (days < (_multiDay ? 1 : 0) || days > (_multiDay ? 31 : 366)) {
-      setState(() => _error = _multiDay
-          ? 'Seleccione fechas distintas para un intervalo de hasta 31 días.'
-          : 'Seleccione un rango válido de hasta 367 días.');
+        .difference(DateTime.utc(_from.year, _from.month, _from.day)).inDays;
+    if (days < 0 || days > 366) {
+      setState(() => _error = 'Seleccione un rango válido de hasta 367 días.');
       return;
     }
     setState(() {
@@ -73,10 +73,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     });
     final repository = sl<AttendanceRepository>();
     final format = DateFormat('yyyy-MM-dd');
-    final response = _multiDay
-        ? await repository.reportInterval(widget.employeeId, _from, _to)
-        : await repository.reportRange(
-            widget.employeeId, format.format(_from), format.format(_to));
+    final response = await repository.reportRange(
+            widget.employeeId, format.format(_from), format.format(_to),
+            evaluation: {
+              if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
+            });
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -130,8 +131,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
                 onPressed: () =>
                     context.go(Uri(path: Routes.attendance, queryParameters: {
-                      'desde': DateFormat('yyyy-MM-dd').format(_from),
-                      'hasta': DateFormat('yyyy-MM-dd').format(_to),
+                      if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
                     }).toString()),
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Volver a funcionarios'))),
@@ -181,22 +181,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                               '${DateFormat('dd/MM/yyyy').format(_from)} – '
                               '${DateFormat('dd/MM/yyyy').format(_to)}'),
                         ),
-                        SizedBox(
-                            width: 230,
-                            child: CheckboxListTile(
-                              key: const ValueKey('multi-day-toggle'),
-                              contentPadding: EdgeInsets.zero,
-                              controlAffinity: ListTileControlAffinity.leading,
-                              title: const Text('Jornada de varios días'),
-                              value: _multiDay,
-                              onChanged: _loading
-                                  ? null
-                                  : (value) => setState(() {
-                                        _multiDay = value ?? false;
-                                        _report = null;
-                                        _error = null;
-                                      }),
-                            )),
                       ]),
                   Align(
                       alignment: Alignment.centerRight,

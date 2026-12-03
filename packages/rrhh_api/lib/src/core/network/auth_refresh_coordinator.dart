@@ -25,23 +25,34 @@ class AuthRefreshCoordinator {
   final void Function() _onSessionEnded;
 
   Future<String?>? _inFlightRefresh;
+  int? _refreshGeneration;
 
   /// Returns the new access token (also written into [tokenStore]),
   /// or null on failure.
-  Future<String?> refresh() {
-    final inFlight = _inFlightRefresh;
-    if (inFlight != null) return inFlight;
+  bool isCurrent(int? generation) =>
+      generation == null || _tokenStore.generation == generation;
 
-    final future = _doRefresh().whenComplete(() {
-      _inFlightRefresh = null;
+  Future<String?> refresh({int? generation}) {
+    final current = generation ?? _tokenStore.generation;
+    if (!isCurrent(current)) return Future.value();
+    final inFlight = _inFlightRefresh;
+    if (inFlight != null && _refreshGeneration == current) return inFlight;
+
+    late final Future<String?> future;
+    future = _doRefresh(current).whenComplete(() {
+      if (identical(future, _inFlightRefresh)) {
+        _inFlightRefresh = null;
+      }
     });
+    _refreshGeneration = current;
     _inFlightRefresh = future;
     return future;
   }
 
-  Future<String?> _doRefresh() async {
+  Future<String?> _doRefresh(int generation) async {
     try {
       final token = await _refreshTokens();
+      if (!isCurrent(generation)) return null;
       if (token == null || token.isEmpty) {
         _tokenStore.clear();
         _onSessionEnded();
@@ -50,6 +61,7 @@ class AuthRefreshCoordinator {
       _tokenStore.setAccessToken(token);
       return token;
     } catch (_) {
+      if (!isCurrent(generation)) return null;
       _tokenStore.clear();
       _onSessionEnded();
       return null;

@@ -7,6 +7,14 @@ import 'package:flutter/foundation.dart';
 /// cookie; Flutter code never reads or stores it.
 class AuthTokenStore {
   String? _accessToken;
+  int _generation = 0;
+
+  int get generation => _generation;
+
+  void startSession(String token) {
+    _generation++;
+    _accessToken = token;
+  }
 
   String? get accessToken => _accessToken;
 
@@ -15,6 +23,7 @@ class AuthTokenStore {
   }
 
   void clear() {
+    _generation++;
     _accessToken = null;
   }
 

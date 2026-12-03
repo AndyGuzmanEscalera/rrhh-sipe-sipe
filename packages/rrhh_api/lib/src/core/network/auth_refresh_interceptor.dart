@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'api_logger.dart';
+import 'auth_interceptor.dart';
 import 'auth_refresh_coordinator.dart';
 
 /// Intercepts 401 responses from protected endpoints and:
@@ -82,8 +83,10 @@ class AuthRefreshInterceptor extends Interceptor {
       'AUTH REFRESH ===> original request 401 path=$path ${DateTime.now()}',
     );
 
-    final newToken = await _coordinator.refresh();
-    if (newToken == null) {
+    final generation =
+        requestOptions.extra[AuthInterceptor.sessionGeneration] as int?;
+    final newToken = await _coordinator.refresh(generation: generation);
+    if (newToken == null || !_coordinator.isCurrent(generation)) {
       return null;
     }
 

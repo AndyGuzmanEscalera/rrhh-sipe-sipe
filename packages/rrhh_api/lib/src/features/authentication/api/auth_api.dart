@@ -1,3 +1,5 @@
+import '../../../core/network/browser_auth_path_stub.dart'
+    if (dart.library.js_interop) '../../../core/network/browser_auth_path_web.dart';
 import '../../../core/network/api_method.dart';
 import '../../../core/network/endpoints.dart';
 import '../models/auth_response.dart';
@@ -18,47 +20,60 @@ class AuthApi implements AuthRemote {
 
   final ApiMethod _mainApi;
   final ApiMethod _refreshApi;
+  Future<void> _previousAuthRequest = Future.value();
+
+  Future<T> _withSession<T>(Future<T> Function() request) {
+    final next = _previousAuthRequest.then((_) => request());
+    _previousAuthRequest =
+        next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return next;
+  }
 
   /// POST /auth/login
   @override
   Future<AuthResponse> login({
     required String username,
     required String password,
-  }) async {
-    final json = await _refreshApi.post(
-      Endpoints.authLogin,
-      data: {'username': username, 'password': password},
-      operation: 'auth.login',
-    );
-    return AuthResponse.fromJson(json);
-  }
+  }) =>
+      _withSession(() async {
+        final json = await _refreshApi.post(
+          await browserAuthPath(Endpoints.authLogin),
+          data: {'username': username, 'password': password},
+          operation: 'auth.login',
+        );
+        return AuthResponse.fromJson(json);
+      });
 
   /// POST /auth/refresh.
   ///
   /// Returns the new access token. The browser sends the HttpOnly
   /// refresh cookie automatically.
   @override
-  Future<String> refresh() async {
-    final json = await _refreshApi.post(
-      Endpoints.authRefresh,
-      operation: 'auth.refresh',
-    );
-    final token = json['access_token'];
-    if (token is! String || token.isEmpty) {
-      throw StateError('AuthApi.refresh: missing access_token');
-    }
-    return token;
-  }
+  Future<String> refresh() => _withSession(() async {
+        final json = await _refreshApi.post(
+          await browserAuthPath(Endpoints.authRefresh),
+          operation: 'auth.refresh',
+        );
+        final token = json['access_token'];
+        if (token is! String || token.isEmpty) {
+          throw StateError('AuthApi.refresh: missing access_token');
+        }
+        return token;
+      });
 
   /// POST /auth/logout. Best-effort.
   @override
-  Future<void> logout() async {
-    await _refreshApi.post(
-      Endpoints.authLogout,
-      operation: 'auth.logout',
-      allowEmptyBody: true,
-    );
-  }
+  Future<void> logout() => _withSession(() async {
+        try {
+          await _refreshApi.post(
+            await browserAuthPath(Endpoints.authLogout),
+            operation: 'auth.logout',
+            allowEmptyBody: true,
+          );
+        } finally {
+          discardBrowserAuthSession();
+        }
+      });
 
   /// GET /auth/me.
   @override

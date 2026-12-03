@@ -26,7 +26,7 @@ class AuthenticationRepository {
           username: username,
           password: password,
         );
-        _tokenStore.setAccessToken(response.accessToken);
+        _tokenStore.startSession(response.accessToken);
         return (await _authApi.me()).toEntity();
       },
       feature: 'authentication',
@@ -35,14 +35,13 @@ class AuthenticationRepository {
   }
 
   /// POST /auth/logout. Best-effort: local state is always cleared.
-  Future<Result<void, Failure>> logout() async {
-    final result = await handleExceptions<void>(
+  Future<Result<void, Failure>> logout() {
+    _tokenStore.clear();
+    return handleExceptions<void>(
       () => _authApi.logout(),
       feature: 'authentication',
       operation: 'logout',
     );
-    _tokenStore.clear();
-    return result;
   }
 
   /// Restaura sesión desde la cookie HttpOnly refresh.

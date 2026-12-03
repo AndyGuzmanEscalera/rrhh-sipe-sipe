@@ -148,8 +148,8 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         ? await _employeesRepository.create(input)
         : await _employeesRepository.update(createdId, input);
     if (isClosed) return;
-    await result.when(
-      ok: (employee) async {
+    result.when(
+      ok: (employee) {
         _createdEmployeeId = employee.id;
         emit(state.copyWith(
           generalStatus: GeneralStatus.success,
@@ -157,7 +157,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
               title: 'Éxito', message: 'Funcionario registrado correctamente.'),
         ));
       },
-      err: (failure) async {
+      err: (failure) {
         emit(
           state.copyWith(
             generalStatus: GeneralStatus.error,
@@ -210,12 +210,13 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     );
 
     if (isClosed) return;
-    await result.when(
+    result.when(
       ok: (_) => emit(state.copyWith(
           generalStatus: GeneralStatus.success,
           dialogMessage: const DialogMessage(
-              title: 'Éxito', message: 'Funcionario actualizado correctamente.'))),
-      err: (failure) async {
+              title: 'Éxito',
+              message: 'Funcionario actualizado correctamente.'))),
+      err: (failure) {
         emit(
           state.copyWith(
             generalStatus: GeneralStatus.error,
@@ -231,7 +232,6 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
       },
     );
   }
-
 
   List<repo.OrganizationalUnitAdmin> _unitsCatalog({
     required List<repo.OrganizationalUnitAdmin> units,

@@ -37,7 +37,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
   WorkShift? _assignedShift;
-  List<EmployeeShiftAssignment> _assignments = const [];
   List<WorkShift> _shifts = const [];
   bool _loadingShifts = true;
   String? _shiftError;
@@ -86,12 +85,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           _shifts = value.where((shift) => shift.active).toList();
           assignments.when(
             ok: (rows) {
-              _assignments = rows;
               final current = currentEmployeeShiftId(rows, DateTime.now());
               _assignedShift =
                   _shifts.where((shift) => shift.id == current).firstOrNull;
             },
-            err: (_) => _assignments = const [],
+            err: (_) {},
           );
         },
         err: (failure) => _shiftError = failure.message,
@@ -119,7 +117,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
 
   String get _assignedShiftReadOnlyLabel {
     if (_loadingShifts) return 'Cargando...';
-    return _assignedShift?.name ?? 'Sin turno asignado hoy';
+    return _assignedShift?.name ?? 'Sin turno asignado';
   }
 
   Future<void> _load() async {
@@ -183,11 +181,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final employee = report?.employee;
     final pdfShift = _pdfShiftFor(report);
     final shift = pdfShift ?? _assignedShift;
-    final unassignedDays = daysWithoutShiftAssignment(
-      assignments: _assignments,
-      from: _from,
-      to: _to,
-    );
     final canManageEmployees =
         hasPermission(session, Permissions.employeesManage);
     final canAssignShifts =
@@ -263,7 +256,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                     width: stacked ? constraints.maxWidth : 300,
                     child: InputDecorator(
                       decoration: const InputDecoration(
-                        labelText: 'Turno asignado (vigente hoy)',
+                        labelText: 'Turno asignado',
                         border: OutlineInputBorder(),
                         isDense: true,
                         contentPadding: EdgeInsets.symmetric(
@@ -290,22 +283,12 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 ],
               );
             }),
-            if (report != null && report.configuredShifts.length > 1) ...[
-              const SizedBox(height: 8),
-              Text(
-                'El periodo incluye varios turnos asignados: ${report.configuredShifts.join(' · ')}. '
-                'Cada fecha se evalúa con su turno vigente.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: UiColors.warning, fontSize: 12),
-              ),
-            ],
             if (_assignedShift == null &&
                 !_loadingShifts &&
                 _shiftError == null) ...[
               const SizedBox(height: 8),
               AttendanceNotice(
-                'Este funcionario no tiene turno asignado vigente hoy. '
-                'El informe usa las asignaciones históricas por fecha; los días sin turno no se evalúan con horario.',
+                'Este funcionario no tiene turno asignado. Asigne un turno en funcionarios para evaluar la asistencia.',
               ),
               if (canManageEmployees || canAssignShifts) ...[
                 const SizedBox(height: 6),
@@ -322,13 +305,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   ),
                 ),
               ],
-            ] else if (unassignedDays > 0 && _assignments.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                '$unassignedDays día${unassignedDays == 1 ? '' : 's'} del periodo no tienen turno asignado vigente.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: UiColors.warning, fontSize: 12),
-              ),
             ],
             if (shift != null && shift.blocks.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -470,7 +446,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 days: visibleDays,
                 singleShift: report.singleShift,
                 employeeId: widget.employeeId,
-                shiftId: shift?.id ?? '',
+                shiftId: _assignedShift?.id ?? shift?.id ?? '',
                 onMarksChanged: _load,
               ),
             ],
@@ -815,7 +791,9 @@ class _DailyReportTableState extends State<_DailyReportTable> {
     final session = context.read<AppSessionCubit?>()?.state.userSession;
     final canReview = hasPermission(session, Permissions.attendanceManage);
     final onChanged = widget.onMarksChanged;
-    final shiftId = day.scheduleShiftId ?? widget.shiftId;
+    final shiftId = widget.shiftId.isNotEmpty
+        ? widget.shiftId
+        : day.scheduleShiftId;
     if (canReview && (shiftId == null || shiftId.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text(

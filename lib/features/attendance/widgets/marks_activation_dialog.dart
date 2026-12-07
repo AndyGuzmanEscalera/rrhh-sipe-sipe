@@ -21,13 +21,62 @@ class MarkReviewDialog extends StatefulWidget {
 
 class _MarkReviewDialogState extends State<MarkReviewDialog> {
   late final _decisions = Map<String, String>.of(widget.day.manualDecisions);
+  late final _explicitlyActive = {
+    for (final entry in widget.day.manualDecisions.entries)
+      if (entry.value == 'active') entry.key,
+  };
+  final _beforeExclusion = <String, String?>{};
   final _form = GlobalKey<FormState>();
+  final _reasonField = GlobalKey<FormFieldState<String>>();
   String _reason = '';
   String? _error;
   bool _saving = false;
 
+  bool _isActive(String recordId) {
+    final decision = _decisions[recordId];
+    return decision == null
+        ? !widget.day.excludedRecordIds.contains(recordId)
+        : decision != 'inactive';
+  }
+
+  void _setActive(String recordId, bool active) => setState(() {
+        if (!active) {
+          _beforeExclusion[recordId] = _decisions[recordId];
+          _decisions[recordId] = 'inactive';
+        } else if (_beforeExclusion.containsKey(recordId)) {
+          final previous = _beforeExclusion.remove(recordId);
+          if (previous == null) {
+            _decisions.remove(recordId);
+          } else {
+            _decisions[recordId] = previous;
+          }
+        } else {
+          _explicitlyActive.add(recordId);
+          _decisions[recordId] = 'active';
+        }
+      });
+
+  void _classify(String recordId, String value) => setState(() {
+        if (value != 'automatic') {
+          _decisions[recordId] = value;
+        } else if (_explicitlyActive.contains(recordId) ||
+            widget.day.excludedRecordIds.contains(recordId)) {
+          _decisions[recordId] = 'active';
+        } else {
+          _decisions.remove(recordId);
+        }
+      });
+
   Future<void> _save({bool reset = false}) async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving) return;
+    if (!_form.currentState!.validate()) {
+      final field = _reasonField.currentContext;
+      if (field != null) {
+        await Scrollable.ensureVisible(field,
+            duration: const Duration(milliseconds: 180));
+      }
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -47,93 +96,322 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
   @override
   Widget build(BuildContext context) {
     final day = widget.day;
+    final theme = Theme.of(context);
     final labels = {
       'morning_entry': 'Entrada 1',
       'morning_exit': 'Salida 1',
       'afternoon_entry': 'Entrada 2',
       'final_exit': day.eventKinds.length > 2 ? 'Salida 2' : 'Salida 1',
     };
-    final options = {
+    final classifications = {
       'automatic': 'Automática',
-      'active': 'Activar',
-      'inactive': 'Desactivar',
       for (final kind in day.eventKinds)
         if (labels.containsKey(kind)) kind: labels[kind]!,
     };
-    return AlertDialog(
-      title: Text(
-          'Revisar marcaciones · ${DateFormat('dd/MM/yyyy').format(day.date)}'),
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final mark in day.records)
-                DropdownButtonFormField<String>(
-                  value: options.containsKey(_decisions[mark.recordId])
-                      ? _decisions[mark.recordId]
-                      : 'automatic',
-                  decoration: InputDecoration(
-                    labelText:
-                        DateFormat('dd/MM HH:mm:ss').format(mark.timestamp),
-                  ),
-                  isExpanded: true,
-                  items: [
-                    for (final option in options.entries)
-                      DropdownMenuItem(
-                          value: option.key,
-                          child: Text(option.key == 'automatic' &&
-                                  day.excludedRecordIds.contains(mark.recordId)
-                              ? 'Automática (inactiva en la consulta)'
-                              : option.value)),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() {
-                            if (value == null || value == 'automatic') {
-                              _decisions.remove(mark.recordId);
-                            } else {
-                              _decisions[mark.recordId] = value;
-                            }
-                          }),
-                ),
-              const SizedBox(height: 12),
-              TextFormField(
-                decoration:
-                    const InputDecoration(labelText: 'Motivo de la corrección'),
-                enabled: !_saving,
-                maxLength: 300,
-                onChanged: (value) => _reason = value,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Ingrese un motivo.'
-                    : null,
+    final fullDate = DateFormat('dd/MM/yyyy');
+    final clock = DateFormat('HH:mm:ss');
+    final actionText = theme.textTheme.labelLarge?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    );
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      backgroundColor: UiColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: 680,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ColoredBox(
+              color: UiColors.primarySoft,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(children: [
+                  const Icon(Icons.fact_check_outlined,
+                      color: UiColors.primary, size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Revisar marcaciones',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                              fontSize: 20, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text('Asistencia del ${fullDate.format(day.date)}',
+                          style: const TextStyle(
+                              fontSize: 13, color: UiColors.textSecondary)),
+                    ],
+                  )),
+                ]),
               ),
-              if (_error != null)
-                Text(_error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-          ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _ReviewSchedule(day: day, labels: labels),
+                      const SizedBox(height: 12),
+                      if (day.records.isEmpty)
+                        const Text('No hay marcaciones para este día.'),
+                      for (final mark in day.records)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _ReviewMarkCard(
+                            date: fullDate.format(mark.timestamp),
+                            time: clock.format(mark.timestamp),
+                            active: _isActive(mark.recordId),
+                            automaticLabel: labels.containsKey(
+                                    day.manualDecisions[mark.recordId])
+                                ? null
+                                : labels[
+                                    day.evaluatedRecordKinds[mark.recordId]],
+                            options: classifications,
+                            classification: classifications
+                                    .containsKey(_decisions[mark.recordId])
+                                ? _decisions[mark.recordId]!
+                                : 'automatic',
+                            onToggle: _saving
+                                ? null
+                                : (active) => _setActive(mark.recordId, active),
+                            onClassify: _saving || !_isActive(mark.recordId)
+                                ? null
+                                : (value) => _classify(mark.recordId, value!),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        key: _reasonField,
+                        decoration: const InputDecoration(
+                          labelText: 'Motivo de la corrección',
+                          hintText:
+                              'Describe por qué se corrigen las marcaciones',
+                          border: OutlineInputBorder(),
+                          alignLabelWithHint: true,
+                        ),
+                        enabled: !_saving,
+                        minLines: 2,
+                        maxLines: 3,
+                        maxLength: 300,
+                        onChanged: (value) => _reason = value,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                                ? 'Ingrese un motivo.'
+                                : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: UiColors.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_error!,
+                          style: TextStyle(color: theme.colorScheme.error)),
+                    ),
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 8,
+                    overflowSpacing: 4,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(textStyle: actionText),
+                        onPressed:
+                            _saving ? null : () => Navigator.pop(context),
+                        child: const Text('Cancelar'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          textStyle: actionText,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                        ),
+                        onPressed: _saving || day.manualDecisions.isEmpty
+                            ? null
+                            : () => _save(reset: true),
+                        icon: const Icon(Icons.restart_alt, size: 17),
+                        label: const Text('Restablecer evaluación automática'),
+                      ),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          textStyle: actionText,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                        ),
+                        onPressed: _saving ? null : _save,
+                        icon: const Icon(Icons.save_outlined, size: 17),
+                        label: Text(
+                            _saving ? 'Guardando…' : 'Guardar correcciones'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child: const Text('Cancelar')),
-        TextButton(
-            onPressed: _saving || day.manualDecisions.isEmpty
-                ? null
-                : () => _save(reset: true),
-            child: const Text('Restablecer automática')),
-        FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Guardando…' : 'Guardar')),
-      ],
     );
   }
+}
+
+class _ReviewSchedule extends StatelessWidget {
+  const _ReviewSchedule({required this.day, required this.labels});
+  final ServerAttendanceDay day;
+  final Map<String, String> labels;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: UiColors.background,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            day.shift == null
+                ? 'Horarios programados'
+                : 'Horarios programados · ${day.shift}',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          if (day.expectedTimes.isEmpty)
+            const Text('Sin horario programado para esta fecha.',
+                style: TextStyle(fontSize: 12))
+          else
+            Wrap(spacing: 14, runSpacing: 4, children: [
+              for (final (index, time) in day.expectedTimes.indexed)
+                if (index < day.eventKinds.length &&
+                    labels.containsKey(day.eventKinds[index]))
+                  Text(
+                    '${labels[day.eventKinds[index]]}: '
+                    '${DateFormat(DateUtils.isSameDay(time, day.date) ? 'HH:mm' : 'dd/MM HH:mm').format(time)}',
+                    style: const TextStyle(
+                        fontSize: 12, color: UiColors.textSecondary),
+                  ),
+            ]),
+        ]),
+      );
+}
+
+class _ReviewMarkCard extends StatelessWidget {
+  const _ReviewMarkCard({
+    required this.date,
+    required this.time,
+    required this.active,
+    required this.automaticLabel,
+    required this.options,
+    required this.classification,
+    required this.onToggle,
+    required this.onClassify,
+  });
+
+  final String date, time;
+  final bool active;
+  final String? automaticLabel;
+  final Map<String, String> options;
+  final String classification;
+  final ValueChanged<bool>? onToggle;
+  final ValueChanged<String?>? onClassify;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? UiColors.surface : UiColors.background,
+          border: Border.all(color: UiColors.border),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final info = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(time,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontFeatures: [FontFeature.tabularFigures()])),
+              Text(date,
+                  style: const TextStyle(
+                      fontSize: 12, color: UiColors.textSecondary)),
+              if (automaticLabel case final label?)
+                Text('Automática en la consulta: $label',
+                    style: const TextStyle(
+                        fontSize: 12, color: UiColors.textSecondary)),
+            ],
+          );
+          final toggle = Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(active ? 'Activa' : 'Excluida',
+                style: TextStyle(
+                    color: active ? UiColors.success : UiColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(width: 4),
+            Switch.adaptive(
+                value: active,
+                onChanged: onToggle,
+                activeColor: UiColors.primary),
+          ]);
+          final select = InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Clasificación',
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              isDense: true,
+            ).copyWith(enabled: onClassify != null),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: classification,
+                isDense: true,
+                isExpanded: true,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: UiColors.textPrimary,
+                    ),
+                items: [
+                  for (final option in options.entries)
+                    DropdownMenuItem(
+                        value: option.key, child: Text(option.value)),
+                ],
+                onChanged: onClassify,
+              ),
+            ),
+          );
+          if (constraints.maxWidth < 460) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [Expanded(child: info), toggle]),
+                  const SizedBox(height: 8),
+                  select,
+                ]);
+          }
+          return Row(children: [
+            Expanded(child: info),
+            const SizedBox(width: 12),
+            toggle,
+            const SizedBox(width: 12),
+            SizedBox(width: 166, child: select),
+          ]);
+        }),
+      );
 }
 
 /// Diálogo de marcaciones del día con activación y desactivación individual.

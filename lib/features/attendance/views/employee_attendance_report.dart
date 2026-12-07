@@ -148,26 +148,32 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
             .where((day) => day.records.isNotEmpty)
             .toList(growable: false);
     final dateFormat = DateFormat('dd/MM/yyyy');
-    final actionSize = const Size(138, 44);
+    const actionSize = Size(122, 36);
+    const actionText = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
+          spacing: 12,
+          runSpacing: 6,
           children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
-              const OfficialLogo(compact: true, width: 40),
-              const SizedBox(width: 10),
+              const OfficialLogo(compact: true, width: 34),
+              const SizedBox(width: 8),
               Flexible(
                   child: Text('REPORTE DE ASISTENCIA',
                       style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: UiColors.textPrimary))),
             ]),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                textStyle: actionText,
+              ),
               onPressed: () {
                 if (context.canPop()) {
                   context.pop();
@@ -181,15 +187,15 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           ],
         ),
         if (employee != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _ReportCard(
             title: 'Funcionario',
             icon: Icons.badge_outlined,
             children: [
               Text(employee.name,
                   style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
+                      ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
               _ReportFields(fields: [
                 ('CI', employee.document ?? '—'),
                 ('Cargo', employee.position ?? '—'),
@@ -198,7 +204,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
             ],
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         _ReportCard(
           title: 'Parámetros de consulta',
           icon: Icons.tune,
@@ -207,7 +213,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
               final stacked = constraints.maxWidth < 500;
               return Wrap(
                 spacing: 12,
-                runSpacing: 10,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SizedBox(
@@ -219,9 +225,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       itemHeight: null,
                       decoration: const InputDecoration(
                         labelText: 'Turno para evaluar',
+                        labelStyle: TextStyle(fontSize: 13),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
+                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
                       items: [
                         for (final item in _shifts)
                           DropdownMenuItem(value: item, child: Text(item.name)),
@@ -238,7 +248,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   OutlinedButton.icon(
                     key: const ValueKey('attendance-date-range'),
                     style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 44)),
+                        minimumSize: const Size(0, 36), textStyle: actionText),
                     onPressed: _loading ? null : _pickRange,
                     icon: const Icon(Icons.date_range, size: 18),
                     label: Text(
@@ -248,10 +258,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
               );
             }),
             if (shift != null && shift.blocks.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (index, block) in shift.blocks.indexed)
                   Chip(
+                    visualDensity: VisualDensity.compact,
+                    labelStyle: const TextStyle(fontSize: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     avatar: const Icon(Icons.schedule,
                         size: 16, color: UiColors.primary),
                     backgroundColor: UiColors.primarySoft,
@@ -262,7 +275,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
               ]),
             ],
             if (report != null) _ScheduledHours(days: allDays),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 10,
               runSpacing: 8,
@@ -270,16 +283,21 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                       minimumSize: actionSize,
+                      textStyle: actionText,
                       backgroundColor: UiColors.primary),
                   onPressed: _loading || shift == null ? null : _load,
                   icon: const Icon(Icons.search, size: 18),
                   label: const Text('Consultar'),
                 ),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: actionSize),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: actionSize, textStyle: actionText),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                   label: const Text('Generar PDF'),
-                  onPressed: _loading || _error != null || report == null || shift == null
+                  onPressed: _loading ||
+                          _error != null ||
+                          report == null ||
+                          shift == null
                       ? null
                       : () async {
                           try {
@@ -311,13 +329,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           ],
         ),
         if (report != null && shift != null && !_loading && _error == null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text('Indicadores del periodo',
               style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
+                  ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
           _ReportSummary(summary: report.summary),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _ReportCard(
             title: 'Detalle diario',
             icon: Icons.table_chart_outlined,
@@ -357,7 +375,7 @@ class _ReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: UiColors.surface,
           border: Border.all(color: UiColors.border),
@@ -366,16 +384,16 @@ class _ReportCard extends StatelessWidget {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(icon, size: 20, color: UiColors.primary),
+            Icon(icon, size: 18, color: UiColors.primary),
             const SizedBox(width: 8),
             Expanded(
                 child: Text(title,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700))),
+                        ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700))),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           ...children,
         ]),
       );
@@ -407,12 +425,12 @@ class _ReportFields extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label,
-                        style: theme.textTheme.labelMedium
-                            ?.copyWith(color: UiColors.textSecondary)),
-                    const SizedBox(height: 3),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                            fontSize: 12, color: UiColors.textSecondary)),
+                    const SizedBox(height: 2),
                     Text(value,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.w600)),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                   ]),
             ),
         ],
@@ -452,7 +470,7 @@ class _ReportSummary extends StatelessWidget {
     ];
     return LayoutBuilder(builder: (context, constraints) {
       const spacing = 10.0;
-      final columns = ((constraints.maxWidth + spacing) / 142)
+      final columns = ((constraints.maxWidth + spacing) / 130)
           .floor()
           .clamp(1, values.length);
       final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
@@ -465,7 +483,7 @@ class _ReportSummary extends StatelessWidget {
             Container(
               width: width,
               padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(minHeight: 96),
+              constraints: const BoxConstraints(minHeight: 76),
               decoration: BoxDecoration(
                 color: UiColors.surface,
                 border: Border.all(color: UiColors.border),
@@ -475,17 +493,18 @@ class _ReportSummary extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Icon(icon, size: 17, color: UiColors.primary),
+                    Icon(icon, size: 15, color: UiColors.primary),
                     const SizedBox(width: 7),
                     Expanded(
                         child: Text(label,
-                            style: theme.textTheme.labelMedium
-                                ?.copyWith(color: UiColors.textSecondary))),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                                fontSize: 12, color: UiColors.textSecondary))),
                   ]),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(value,
                       style: theme.textTheme.titleLarge?.copyWith(
                           color: UiColors.textPrimary,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ],
@@ -531,14 +550,14 @@ class _EmptyDaysToggle extends StatelessWidget {
         // Flexible: el rótulo se ajusta al ancho disponible en pantallas compactas.
         Flexible(
           child: Text('Mostrar días sin marcación',
-              style: theme.textTheme.bodyMedium),
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
         ),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
             '$visibleDays de $totalDays días',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
           ),
         ),
       ],
@@ -617,16 +636,19 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                     bottom: BorderSide(color: UiColors.border),
                   ),
                   dataTextStyle: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
                       fontFeatures: const [FontFeature.tabularFigures()]),
                   headingTextStyle: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700, color: UiColors.textPrimary),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: UiColors.textPrimary),
                   headingRowColor:
                       const WidgetStatePropertyAll(UiColors.primarySoft),
-                  headingRowHeight: 56,
-                  dataRowMinHeight: 44,
+                  headingRowHeight: 46,
+                  dataRowMinHeight: 38,
                   dataRowMaxHeight: double.infinity,
                   columnSpacing: 8,
-                  horizontalMargin: 12,
+                  horizontalMargin: 10,
                   columns: [
                     for (final title in [
                       'Fecha',
@@ -652,19 +674,19 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                             title.endsWith('(min)') || title == 'Marcaciones',
                         label: SizedBox(
                           width: switch (title) {
-                            'Fecha' => 90,
-                            'Entrada' || 'Salida' => 100,
+                            'Fecha' => 80,
+                            'Entrada' || 'Salida' => 85,
                             'Entrada 1ra jornada' ||
                             'Salida 1ra jornada' ||
                             'Entrada 2da jornada' ||
                             'Salida 2da jornada' =>
-                              122,
-                            'Marcaciones' => 82,
+                              104,
+                            'Marcaciones' => 76,
                             'Estado' => 92,
-                            'Observaciones' => 240,
-                            'Evidencia' => 142,
-                            'Salida anticipada (min)' => 140,
-                            _ => 110,
+                            'Observaciones' => 208,
+                            'Evidencia' => 134,
+                            'Salida anticipada (min)' => 114,
+                            _ => 90,
                           },
                           child: Text(
                             title,
@@ -709,10 +731,10 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                             DataCell(Text('${day.records.length}')),
                             DataCell(AttendanceStatusBadge(day.status)),
                             DataCell(SizedBox(
-                              width: 240,
+                              width: 208,
                               child: Padding(
                                 padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
+                                    const EdgeInsets.symmetric(vertical: 6),
                                 child: Text(attendanceObservations(day),
                                     softWrap: true),
                               ),
@@ -725,7 +747,7 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                                       backgroundColor: UiColors.primarySoft,
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 4),
-                                      minimumSize: const Size(0, 32),
+                                      minimumSize: const Size(0, 30),
                                       tapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
                                       textStyle: theme.textTheme.labelSmall
@@ -772,18 +794,20 @@ class _ScheduledHours extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       dense: true,
       initiallyExpanded: groups.length == 1,
-      title: const Text('Horarios programados'),
+      title: const Text('Horarios programados', style: TextStyle(fontSize: 13)),
       children: [
         for (final group in groups.entries)
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: Text(group.key),
+            title: Text(group.key, style: const TextStyle(fontSize: 13)),
             subtitle: groups.length == 1
                 ? null
-                : Text(group.value
-                    .map((day) => DateFormat('dd/MM').format(day))
-                    .join(', ')),
+                : Text(
+                    group.value
+                        .map((day) => DateFormat('dd/MM').format(day))
+                        .join(', '),
+                    style: const TextStyle(fontSize: 12)),
           ),
       ],
     );

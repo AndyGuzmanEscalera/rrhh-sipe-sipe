@@ -171,23 +171,41 @@ class AttendanceRepository {
         await _api.reviewMarks(employeeId, shiftId, day, decisions, reason);
       });
 
-  Future<Result<void, Failure>> saveExitAuthorization(
-    String employeeId,
-    String day, {
+  Future<Result<List<ServerExitAuthorization>, Failure>> listExitSlips(
+    String employeeId, {
+    String? from,
+    String? to,
+    bool includeVoided = false,
+  }) =>
+      _read(
+          'listExitSlips',
+          () async => List.unmodifiable((await _api.listExitAuthorizations(
+                  employeeId,
+                  from: from,
+                  to: to,
+                  includeVoided: includeVoided))
+              .map((row) =>
+                  ServerExitAuthorization.fromJson(Map<String, dynamic>.from(row)))));
+
+  Future<Result<void, Failure>> saveExitSlip(
+    String employeeId, {
     required DateTime authorizedFrom,
     required DateTime authorizedTo,
-    required String reason,
-    String? sheetNumber,
+    required String reasonCode,
+    required String modality,
+    required String sheetNumber,
+    String? detail,
     String? authorizationId,
   }) =>
-      _read('saveExitAuthorization', () async {
-        await _api.saveExitAuthorization(
+      _read('saveExitSlip', () async {
+        await _api.saveExitSlip(
           employeeId,
-          day,
           authorizedFrom: _moment(authorizedFrom),
           authorizedTo: _moment(authorizedTo),
-          reason: reason,
+          reasonCode: reasonCode,
+          modality: modality,
           sheetNumber: sheetNumber,
+          detail: detail,
           authorizationId: authorizationId,
         );
       });

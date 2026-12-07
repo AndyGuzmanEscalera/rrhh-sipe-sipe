@@ -15,6 +15,7 @@ import '../models/attendance_pdf.dart';
 import '../models/institutional_period.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/compact_date_range_picker.dart';
+import '../widgets/exit_slip_sheets.dart';
 import '../widgets/marks_activation_dialog.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
@@ -160,6 +161,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final dateFormat = DateFormat('dd/MM/yyyy');
     const actionSize = Size(122, 36);
     const actionText = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+    final session = context.watch<AppSessionCubit>().state.userSession;
+    final canManageSlips =
+        hasPermission(session, Permissions.attendanceManage) && employee != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -316,6 +320,32 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                           }
                         },
                 ),
+                if (canManageSlips) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: actionSize, textStyle: actionText),
+                    icon: const Icon(Icons.post_add_outlined, size: 18),
+                    label: const Text('Agregar hoja de salida'),
+                    onPressed: _loading
+                        ? null
+                        : () async {
+                            final saved = await showAddExitSlipSheetDialog(context,
+                                employee: employee);
+                            if (saved == true && mounted) await _load();
+                          },
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: actionSize, textStyle: actionText),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: const Text('Ver hojas de salida'),
+                    onPressed: () async {
+                      final changed = await showExitSlipHistoryDialog(context,
+                          employeeId: widget.employeeId, employee: employee);
+                      if (changed == true && mounted) await _load();
+                    },
+                  ),
+                ],
               ],
             ),
             if (_shiftError != null ||

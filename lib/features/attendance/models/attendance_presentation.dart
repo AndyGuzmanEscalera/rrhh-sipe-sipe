@@ -21,7 +21,11 @@ const attendanceMonths = [
 String attendanceExitSheetObservation(ServerAttendanceDay day) {
   final parts = day.exitAuthorizations
       .where((auth) => auth.isActive)
-      .map((auth) => auth.observation.trim())
+      .map((auth) {
+        final text = auth.observation.trim();
+        if (text.isNotEmpty) return text;
+        return auth.reason.trim();
+      })
       .where((text) => text.isNotEmpty);
   if (parts.isNotEmpty) return parts.join(' | ');
   final legacy = day.justificationObservation?.trim();

@@ -169,24 +169,42 @@ class AttendanceApi {
         operation: 'attendance.reviewMarks',
       );
 
-  Future<Map<String, dynamic>> saveExitAuthorization(
-    String employeeId,
-    String day, {
+  Future<List<Map<String, dynamic>>> listExitAuthorizations(
+    String employeeId, {
+    String? from,
+    String? to,
+    bool includeVoided = false,
+  }) =>
+      _api.getList(
+        '/rrhh/attendance/employees/$employeeId/exit-authorizations',
+        queryParameters: {
+          if (from != null) 'date_from': from,
+          if (to != null) 'date_to': to,
+          'include_voided': includeVoided,
+        },
+        operation: 'attendance.exitAuthorization.list',
+      );
+
+  Future<Map<String, dynamic>> saveExitSlip(
+    String employeeId, {
     required String authorizedFrom,
     required String authorizedTo,
-    required String reason,
-    String? sheetNumber,
+    required String reasonCode,
+    required String modality,
+    required String sheetNumber,
+    String? detail,
     String? authorizationId,
   }) =>
       _api.put(
-        '/rrhh/attendance/employees/$employeeId/days/$day/exit-authorization',
+        '/rrhh/attendance/employees/$employeeId/exit-authorizations',
         data: {
           if (authorizationId != null) 'id': authorizationId,
           'authorized_from': authorizedFrom,
           'authorized_to': authorizedTo,
-          'reason': reason,
-          if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
-            'sheet_number': sheetNumber.trim(),
+          'reason_code': reasonCode,
+          'modality': modality,
+          'sheet_number': sheetNumber.trim(),
+          if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
         },
         operation: 'attendance.exitAuthorization.save',
       );

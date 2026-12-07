@@ -210,12 +210,16 @@ class ServerExitAuthorization {
         authorizedFrom = DateTime.parse(j['authorized_from'] as String),
         authorizedTo = DateTime.parse(j['authorized_to'] as String),
         reason = j['reason'] as String,
+        reasonCode = j['reason_code'] as String?,
+        modality = j['modality'] as String? ?? 'hours',
+        detail = j['detail'] as String?,
         sheetNumber = j['sheet_number'] as String?,
         isActive = j['is_active'] as bool? ?? true,
-        observation = j['observation'] as String,
+        observation = j['observation'] as String? ?? '',
         justifiedMissingEvents = List.unmodifiable(
             _strings(j['justified_missing_events'] ?? j['justified_missing']));
   final String id, reason, observation;
+  final String? reasonCode, modality, detail;
   final DateTime authorizedFrom, authorizedTo;
   final String? sheetNumber;
   final bool isActive;

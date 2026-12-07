@@ -525,6 +525,10 @@ class ApiMethod {
         if (code == 'permission_denied') {
           return 'No tiene permisos para esta operación.';
         }
+        final apiMessage = detail['message']?.toString().trim();
+        if (apiMessage != null && apiMessage.isNotEmpty) {
+          return apiMessage;
+        }
         return 'No se pudo completar la operación. Revise la configuración o intente nuevamente.';
       }
       if (detail is String && detail.isNotEmpty) return detail;

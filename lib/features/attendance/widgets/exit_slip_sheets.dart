@@ -38,7 +38,6 @@ class _ExitSlipFormDialog extends StatefulWidget {
 
 class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
   final _form = GlobalKey<FormState>();
-  final _sheet = TextEditingController();
   final _detail = TextEditingController();
   late DateTime _startDate;
   late DateTime _endDate;
@@ -60,13 +59,11 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
     _endTime = TimeOfDay.fromDateTime(existing?.authorizedTo ?? _startDate.add(const Duration(hours: 17)));
     _reasonCode = existing?.reasonCode ?? exitSlipReasons.first.code;
     _modality = existing?.modality ?? 'hours';
-    _sheet.text = existing?.sheetNumber ?? '';
     _detail.text = existing?.detail ?? '';
   }
 
   @override
   void dispose() {
-    _sheet.dispose();
     _detail.dispose();
     super.dispose();
   }
@@ -130,7 +127,6 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
       reasonCode: _reasonCode,
       modality: _modality,
       detail: _detail.text.trim(),
-      sheetNumber: _sheet.text.trim(),
       authorizationId: widget.existing?.id,
     );
     if (!mounted) return;
@@ -164,14 +160,6 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                 Text('CI ${widget.employee.document}',
                     style: const TextStyle(fontSize: 12, color: UiColors.textSecondary)),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _sheet,
-                decoration: const InputDecoration(
-                    labelText: 'Número de papeleta', border: OutlineInputBorder(), isDense: true),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Ingrese el número de papeleta.' : null,
-              ),
-              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: _reasonCode,
                 decoration: const InputDecoration(
@@ -340,8 +328,12 @@ class _ExitSlipHistoryDialogState extends State<_ExitSlipHistoryDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('N. ${row.sheetNumber ?? '-'} · ${row.reason}',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          Text(
+                              row.sheetNumber?.trim().isNotEmpty == true
+                                  ? 'N. ${row.sheetNumber} · ${row.reason}'
+                                  : row.reason,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13)),
                           Text('${fmt.format(row.authorizedFrom)} → ${fmt.format(row.authorizedTo)}',
                               style: const TextStyle(fontSize: 12)),
                           Text(

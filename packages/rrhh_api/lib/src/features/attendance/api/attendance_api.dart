@@ -191,7 +191,7 @@ class AttendanceApi {
     required String authorizedTo,
     required String reasonCode,
     required String modality,
-    required String sheetNumber,
+    String? sheetNumber,
     String? detail,
     String? authorizationId,
   }) =>
@@ -203,7 +203,8 @@ class AttendanceApi {
           'authorized_to': authorizedTo,
           'reason_code': reasonCode,
           'modality': modality,
-          'sheet_number': sheetNumber.trim(),
+          if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
+            'sheet_number': sheetNumber.trim(),
           if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
         },
         operation: 'attendance.exitAuthorization.save',

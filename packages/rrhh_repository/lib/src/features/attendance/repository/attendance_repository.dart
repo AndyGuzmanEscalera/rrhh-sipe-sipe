@@ -193,7 +193,7 @@ class AttendanceRepository {
     required DateTime authorizedTo,
     required String reasonCode,
     required String modality,
-    required String sheetNumber,
+    String? sheetNumber,
     String? detail,
     String? authorizationId,
   }) =>

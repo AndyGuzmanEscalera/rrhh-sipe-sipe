@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../side_menu/cubit/side_menu_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/build_info.dart';
 import '../side_menu/helpers/menu_options.dart';
 import 'package:flutter/material.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
@@ -14,8 +15,7 @@ class HomeBrandMark extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(BuildContext context) =>
-      OfficialLogo(white: true, width: width);
+  Widget build(BuildContext context) => OfficialLogo(white: true, width: width);
 }
 
 class HomeSidebar extends StatelessWidget {
@@ -96,6 +96,8 @@ class HomeSidebar extends StatelessWidget {
                               color: UiColors.textOnDarkMuted,
                               fontSize: 12,
                               height: 1.6)),
+                      const SizedBox(height: 8),
+                      const BuildCredit(color: UiColors.textOnDarkMuted),
                     ]))));
   }
 }

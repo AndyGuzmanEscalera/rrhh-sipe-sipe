@@ -1,5 +1,6 @@
 import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
 import 'package:rrhh_sipe_sipe/core/app/widgets/app_navigation_listener.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/web_update_notice.dart';
 import 'package:rrhh_sipe_sipe/core/router.dart';
 import 'package:rrhh_sipe_sipe/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +35,7 @@ class AppBody extends StatelessWidget {
             Breakpoint(start: 1441, end: 1920, name: 'DESKTOP'),
             Breakpoint(start: 1921, end: double.infinity, name: '4K'),
           ],
-          child: AppNavigationListener(child: child!),
+          child: WebUpdateNotice(child: AppNavigationListener(child: child!)),
         );
       },
     );

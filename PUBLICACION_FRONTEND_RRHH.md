@@ -10,7 +10,20 @@ Este repositorio contiene la aplicación Flutter y sus paquetes locales. El back
 
 El acceso canónico es `https://rrhh.sipesipe.gob.bo/login`. El inicio usa `/home`. Las secciones protegidas tienen sus propias rutas y el hosting sirve `index.html` al abrirlas directamente. Los favoritos antiguos se redirigen a las rutas actuales.
 
-    flutter build web --release --base-href=/ --dart-define=API_BASE_URL=https://api-rrhh.sipesipe.gob.bo
+```bash
+node tool/build_web.mjs
+npx wrangler pages deploy build/web --project-name=rrhh-sipe-sipe --branch=main
+```
+
+El script toma la versión semántica de `pubspec.yaml` y genera `build/web/version.json`
+con el SHA completo, la fecha UTC y un identificador nuevo por compilación. Una API de
+QA puede indicarse como argumento HTTPS del script. La aplicación consulta el manifiesto
+al iniciar, al volver al primer plano y cada cinco minutos.
+
+Cloudflare Pages recibe `_headers` con `Cache-Control: no-store` para el paquete
+estático, incluidas las rutas SPA. Si existe una Cache Rule personalizada para RRHH,
+debe respetar ese encabezado. El build desactiva el service worker de caché y
+distribuye un reemplazo para retirar el worker antiguo de Flutter.
 
 Comprobar acceso directo, recarga, restauración de sesión y navegación con el botón Atrás del navegador.
 

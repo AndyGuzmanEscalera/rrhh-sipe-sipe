@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/reload_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/platform/format_file_size.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
@@ -54,60 +55,66 @@ class _BiometricImportViewState extends State<BiometricImportView> {
           builder: (context, state) {
         final cubit = context.read<BiometricImportCubit>();
         final busy = state.generalStatus == GeneralStatus.loading;
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('IMPORTACIÓN BIOMÉTRICA',
-              style: Theme.of(context).textTheme.headlineSmall),
-          if (widget.canManage) ...[
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: busy || state.importing ? null : cubit.selectFile,
-                  icon: const Icon(Icons.folder_open_outlined),
-                  label: const Text('Importar archivo TXT'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: state.syncing ? null : () => _synchronize(context),
-                  icon: const Icon(Icons.sync),
-                  label: const Text('Sincronizar dispositivo'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: state.syncing ? null : cubit.synchronizePhotos,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Sincronizar fotografías'),
-                ),
-              ],
-            ),
-          ],
-          if (state.message.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              state.message,
-              style: TextStyle(
-                  color: state.generalStatus == GeneralStatus.error
-                      ? UiColors.danger
-                      : UiColors.success),
-            ),
-          ],
-          if (state.importing || state.syncing) ...[
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-          ],
-          if (widget.canManage && state.result != null) ...[
+        return ReloadProtection(
+          blocked: state.filename != null || state.importing,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('IMPORTACIÓN BIOMÉTRICA',
+                style: Theme.of(context).textTheme.headlineSmall),
+            if (widget.canManage) ...[
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed:
+                        busy || state.importing ? null : cubit.selectFile,
+                    icon: const Icon(Icons.folder_open_outlined),
+                    label: const Text('Importar archivo TXT'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed:
+                        state.syncing ? null : () => _synchronize(context),
+                    icon: const Icon(Icons.sync),
+                    label: const Text('Sincronizar dispositivo'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: state.syncing ? null : cubit.synchronizePhotos,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Sincronizar fotografías'),
+                  ),
+                ],
+              ),
+            ],
+            if (state.message.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                state.message,
+                style: TextStyle(
+                    color: state.generalStatus == GeneralStatus.error
+                        ? UiColors.danger
+                        : UiColors.success),
+              ),
+            ],
+            if (state.importing || state.syncing) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(),
+            ],
+            if (widget.canManage && state.result != null) ...[
+              const SizedBox(height: 24),
+              _filePanel(context, cubit, state),
+            ],
             const SizedBox(height: 24),
-            _filePanel(context, cubit, state),
-          ],
-          const SizedBox(height: 24),
-          _lastImport(context, state),
-          const SizedBox(height: 24),
-          _history(context, cubit, state),
-          if (state.selectedBatch != null) ...[
+            _lastImport(context, state),
             const SizedBox(height: 24),
-            _batchDetail(context, cubit, state),
-          ],
-        ]);
+            _history(context, cubit, state),
+            if (state.selectedBatch != null) ...[
+              const SizedBox(height: 24),
+              _batchDetail(context, cubit, state),
+            ],
+          ]),
+        );
       });
 
   Widget _filePanel(BuildContext context, BiometricImportCubit cubit,

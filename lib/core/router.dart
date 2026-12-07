@@ -7,6 +7,7 @@ import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/core/presentation/screens/error_screen.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/reload_guard.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/authentication/sign_in/views/sign_in_page.dart';
 import 'package:rrhh_sipe_sipe/features/home/screens/main_screen_page.dart';
@@ -18,6 +19,7 @@ import 'package:go_router/go_router.dart';
 /// GoRouter global — mismo patrón que Inventario (`core/router.dart`).
 final GoRouter router = GoRouter(
   initialLocation: Routes.initial,
+  observers: [reloadGuard],
   routes: [
     GoRoute(
       path: Routes.initial,

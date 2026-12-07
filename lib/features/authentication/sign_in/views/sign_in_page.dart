@@ -1,4 +1,7 @@
 import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/build_info.dart';
+import 'package:rrhh_sipe_sipe/core/app/version/reload_guard.dart';
+import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/full_widget_generics.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/listener/listener_generic.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
@@ -58,7 +61,24 @@ class SignInView extends StatelessWidget {
           },
         ),
       ],
-      child: const SignInBody(),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          SignInFormInherited.of(context).username.textEditingController,
+          SignInFormInherited.of(context).password.textEditingController,
+        ]),
+        child: const SignInBody(),
+        builder: (context, child) {
+          final form = SignInFormInherited.of(context);
+          final signingIn = context.select((SignInCubit cubit) =>
+              cubit.state.generalStatus == GeneralStatus.loading);
+          return ReloadProtection(
+            blocked: signingIn ||
+                form.username.getValue().isNotEmpty ||
+                form.password.getValue().isNotEmpty,
+            child: child!,
+          );
+        },
+      ),
     );
   }
 }
@@ -105,6 +125,8 @@ class SignInBody extends StatelessWidget {
                   child: const Text('Entrar al panel'),
                 ),
               ),
+              const SizedBox(height: 16),
+              const BuildCredit(alignment: TextAlign.center),
             ],
           ),
         ),

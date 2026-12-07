@@ -17,6 +17,7 @@ import '../widgets/attendance_common.dart';
 import '../widgets/compact_date_range_picker.dart';
 import '../widgets/exit_slip_sheets.dart';
 import '../widgets/marks_activation_dialog.dart';
+import '../../administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
   const EmployeeAttendanceReport(
@@ -38,7 +39,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   // Solo visual: los días sin marcación se ocultan, los datos no cambian.
   bool _showEmptyDays = false;
   String? _selectedShiftId;
-  WorkShift? _selectedShift;
+  WorkShift? _manualShift;
+  WorkShift? _assignedShift;
+  bool _autoEvaluate = true;
   List<WorkShift> _shifts = const [];
   bool _loadingShifts = true;
   String? _shiftError;
@@ -77,24 +80,50 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
       _loadingShifts = true;
       _shiftError = null;
     });
-    final result = await sl<AttendanceRepository>().workShifts();
+    final repository = sl<AttendanceRepository>();
+    final result = await repository.workShifts();
+    final assignments = await repository.shiftAssignments(
+        employeeId: widget.employeeId);
     if (!mounted) return;
     setState(() {
       _loadingShifts = false;
       result.when(
         ok: (value) {
           _shifts = value.where((shift) => shift.active).toList();
-          _selectedShift =
-              _shifts.where((s) => s.id == _selectedShiftId).firstOrNull;
+          assignments.when(
+            ok: (rows) {
+              final current = currentEmployeeShiftId(rows, DateTime.now());
+              _assignedShift =
+                  _shifts.where((shift) => shift.id == current).firstOrNull;
+              if (_selectedShiftId != null) {
+                _autoEvaluate = false;
+                _manualShift =
+                    _shifts.where((s) => s.id == _selectedShiftId).firstOrNull;
+              } else {
+                _autoEvaluate = _assignedShift != null;
+                if (_assignedShift == null) _autoEvaluate = false;
+              }
+            },
+            err: (_) {
+              _autoEvaluate = false;
+            },
+          );
+          if (!_autoEvaluate && _manualShift == null && _selectedShiftId != null) {
+            _manualShift =
+                _shifts.where((s) => s.id == _selectedShiftId).firstOrNull;
+          }
         },
         err: (failure) => _shiftError = failure.message,
       );
     });
   }
 
+  WorkShift? get _pdfShift =>
+      _autoEvaluate ? (_assignedShift ?? _manualShift) : _manualShift;
+
   Future<void> _load() async {
-    final shift = _selectedShift;
-    if (_loading || shift == null) return;
+    if (_loading) return;
+    if (!_autoEvaluate && _manualShift == null) return;
     final days = DateTime.utc(_to.year, _to.month, _to.day)
         .difference(DateTime.utc(_from.year, _from.month, _from.day))
         .inDays;
@@ -110,9 +139,10 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final format = DateFormat('yyyy-MM-dd');
     final fromKey = format.format(_from);
     final toKey = format.format(_to);
-    final response = await repository.reportRange(
-        widget.employeeId, fromKey, toKey,
-        evaluation: {'shift_id': shift.id});
+    final response = await repository.reportRange(widget.employeeId, fromKey, toKey,
+        evaluation: _autoEvaluate
+            ? const {}
+            : {'shift_id': _manualShift!.id});
     final institutional = await repository.specialSchedules(
         from: fromKey, to: toKey, active: true);
     if (!mounted) return;
@@ -151,7 +181,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final theme = Theme.of(context);
     final report = _report;
     final employee = report?.employee;
-    final shift = _selectedShift;
+    final shift = _autoEvaluate ? _assignedShift : _manualShift;
+    final pdfShift = _pdfShift;
     final allDays = report?.days ?? const <ServerAttendanceDay>[];
     final visibleDays = _showEmptyDays
         ? allDays
@@ -221,32 +252,69 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   SizedBox(
-                    width: stacked ? constraints.maxWidth : 280,
-                    child: DropdownButtonFormField<WorkShift>(
-                      key: ValueKey(_shifts),
-                      value: shift,
-                      isExpanded: true,
-                      itemHeight: null,
-                      decoration: const InputDecoration(
-                        labelText: 'Turno para evaluar',
-                        labelStyle: TextStyle(fontSize: 13),
-                        contentPadding:
-                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
-                      items: [
-                        for (final item in _shifts)
-                          DropdownMenuItem(value: item, child: Text(item.name)),
+                    width: stacked ? constraints.maxWidth : 300,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(
+                                value: true, label: Text('Turno asignado')),
+                            ButtonSegment(
+                                value: false, label: Text('Consulta manual')),
+                          ],
+                          selected: {_autoEvaluate},
+                          onSelectionChanged: _loading
+                              ? null
+                              : (value) => setState(() {
+                                    _autoEvaluate = value.first;
+                                    _report = null;
+                                    _error = null;
+                                  }),
+                        ),
+                        const SizedBox(height: 8),
+                        if (_autoEvaluate)
+                          InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Turno asignado vigente',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 10),
+                            ),
+                            child: Text(
+                              shift?.name ??
+                                  (_loadingShifts
+                                      ? 'Cargando...'
+                                      : 'Sin turno asignado — use consulta manual'),
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(fontSize: 13),
+                            ),
+                          )
+                        else
+                          DropdownButtonFormField<WorkShift>(
+                            key: ValueKey(_shifts),
+                            value: _manualShift,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Turno para evaluar',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final item in _shifts)
+                                DropdownMenuItem(
+                                    value: item, child: Text(item.name)),
+                            ],
+                            onChanged: _loading
+                                ? null
+                                : (value) => setState(() {
+                                      _manualShift = value;
+                                      _report = null;
+                                      _error = null;
+                                    }),
+                          ),
                       ],
-                      onChanged: _loading
-                          ? null
-                          : (value) => setState(() {
-                                _selectedShift = value;
-                                _report = null;
-                                _error = null;
-                              }),
                     ),
                   ),
                   KeyedSubtree(
@@ -264,6 +332,17 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 ],
               );
             }),
+            if (report != null &&
+                _autoEvaluate &&
+                report.configuredShifts.length > 1) ...[
+              const SizedBox(height: 8),
+              Text(
+                'El periodo incluye varios turnos asignados: ${report.configuredShifts.join(' · ')}. '
+                'Cada fecha se evalúa con su turno vigente.',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: UiColors.warning, fontSize: 12),
+              ),
+            ],
             if (shift != null && shift.blocks.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -292,7 +371,10 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       minimumSize: actionSize,
                       textStyle: actionText,
                       backgroundColor: UiColors.primary),
-                  onPressed: _loading || shift == null ? null : _load,
+                  onPressed: _loading ||
+                          (!_autoEvaluate && _manualShift == null)
+                      ? null
+                      : _load,
                   icon: const Icon(Icons.search, size: 18),
                   label: const Text('Consultar'),
                 ),
@@ -324,11 +406,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   onPressed: _loading ||
                           _error != null ||
                           report == null ||
-                          shift == null
+                          pdfShift == null
                       ? null
                       : () async {
                           try {
-                            await downloadAttendancePdf(report, shift,
+                            await downloadAttendancePdf(report, pdfShift,
                                 institutionalSchedules:
                                     _institutionalSchedules);
                           } catch (_) {

@@ -21,8 +21,10 @@ void registerCubits() {
       () => AttendanceReportCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<SpecialSchedulesCubit>(
       () => SpecialSchedulesCubit(getIt<AttendanceRepository>()));
-  getIt.registerFactory<EmployeesCubit>(
-      () => EmployeesCubit(getIt<EmployeesAdminRepository>()));
+  getIt.registerFactory<EmployeesCubit>(() => EmployeesCubit(
+        getIt<EmployeesAdminRepository>(),
+        attendanceRepository: getIt<AttendanceRepository>(),
+      ));
   getIt.registerFactory<UpsertEmployeesCubit>(() => UpsertEmployeesCubit(
       employeesRepository: getIt<EmployeesAdminRepository>(),
       unitsRepository: getIt<OrganizationalUnitsAdminRepository>(),

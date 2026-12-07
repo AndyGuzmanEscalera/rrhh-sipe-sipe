@@ -14,6 +14,8 @@ class EmployeeAdminResponse {
     this.positionId,
     this.positionName,
     this.contractType,
+    this.assignedShiftId,
+    this.assignedShiftName,
     this.createdByUserId,
     this.updatedByUserId,
   });
@@ -31,6 +33,8 @@ class EmployeeAdminResponse {
       positionId: json['position_id'] as String?,
       positionName: json['position_name'] as String?,
       contractType: json['contract_type'] as String?,
+      assignedShiftId: json['assigned_shift_id'] as String?,
+      assignedShiftName: json['assigned_shift_name'] as String?,
       isActive: json['is_active'] as bool? ?? true,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -50,6 +54,8 @@ class EmployeeAdminResponse {
   final String? positionId;
   final String? positionName;
   final String? contractType;
+  final String? assignedShiftId;
+  final String? assignedShiftName;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;

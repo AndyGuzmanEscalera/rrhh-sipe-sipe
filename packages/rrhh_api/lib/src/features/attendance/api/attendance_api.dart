@@ -119,6 +119,43 @@ class AttendanceApi {
             if (effectiveFrom != null) 'effective_from': effectiveFrom
           });
 
+  Future<Map<String, dynamic>> employeesDirectory({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    bool? isActive,
+    String? unitId,
+    String? contractType,
+    bool contractTypeUnspecified = false,
+    String? shiftId,
+  }) =>
+      _api.get('/rrhh/employees-directory',
+          queryParameters: {
+            'page': page,
+            'page_size': pageSize,
+            if (search != null && search.isNotEmpty) 'search': search,
+            if (isActive != null) 'is_active': isActive,
+            if (isActive == null) 'include_deleted': true,
+            if (unitId != null) 'unit_id': unitId,
+            if (contractType != null) 'contract_type': contractType,
+            if (contractTypeUnspecified) 'contract_type_unspecified': true,
+            if (shiftId != null && shiftId.isNotEmpty) 'shift_id': shiftId,
+          },
+          operation: 'employees.directory');
+
+  Future<Map<String, dynamic>> bulkChangeShift({
+    required List<String> employeeIds,
+    String? shiftId,
+    String? effectiveFrom,
+  }) =>
+      _api.post('/rrhh/employee-shift-assignments/bulk',
+          data: {
+            'employee_ids': employeeIds,
+            'shift_id': shiftId,
+            if (effectiveFrom != null) 'effective_from': effectiveFrom,
+          },
+          operation: 'shifts.assign.bulk');
+
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
   // ------------------------------------------------------------------

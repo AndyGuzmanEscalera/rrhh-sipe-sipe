@@ -1,5 +1,8 @@
 import 'package:failures/failures.dart';
 import 'package:rrhh_api/rrhh_api.dart';
+import '../../organization/entities/employee_admin.dart';
+import '../../organization/mappers/organization_admin_mapper.dart';
+import '../../../core/entities/admin_page.dart';
 import '../entities/attendance_models.dart';
 import '../entities/work_shift.dart';
 
@@ -97,6 +100,55 @@ class AttendanceRepository {
       _read('changeShift', () async {
         await _api.changeShift(employeeId, shiftId,
             effectiveFrom: effectiveFrom);
+      });
+
+  Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    bool? isActive,
+    String? unitId,
+    String? contractType,
+    bool contractTypeUnspecified = false,
+    String? shiftId,
+  }) =>
+      _read('employeesDirectory', () async {
+        final json = await _api.employeesDirectory(
+          page: page,
+          pageSize: pageSize,
+          search: search,
+          isActive: isActive,
+          unitId: unitId,
+          contractType: contractType,
+          contractTypeUnspecified: contractTypeUnspecified,
+          shiftId: shiftId,
+        );
+        final items = (json['items'] as List? ?? const [])
+            .map((row) => EmployeeAdminResponse.fromJson(
+                Map<String, dynamic>.from(row as Map))
+                .toEntity())
+            .toList();
+        return AdminPage(
+          items: items,
+          page: json['page'] as int? ?? page,
+          pageSize: json['page_size'] as int? ?? pageSize,
+          total: json['total'] as int? ?? items.length,
+          totalPages: json['total_pages'] as int? ?? 1,
+        );
+      });
+
+  Future<Result<BulkShiftAssignmentResult, Failure>> bulkChangeShift({
+    required List<String> employeeIds,
+    String? shiftId,
+    String? effectiveFrom,
+  }) =>
+      _read('bulkChangeShift', () async {
+        final json = await _api.bulkChangeShift(
+          employeeIds: employeeIds,
+          shiftId: shiftId,
+          effectiveFrom: effectiveFrom,
+        );
+        return BulkShiftAssignmentResult.fromJson(json);
       });
 
   // ------------------------------------------------------------------

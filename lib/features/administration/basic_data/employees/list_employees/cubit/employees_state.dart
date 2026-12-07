@@ -9,6 +9,7 @@ class EmployeesState extends Equatable implements StatusState {
     this.pageSize = 20,
     this.total = 0,
     this.totalPages = 0,
+    this.shiftCatalog = const [],
     this.dialogMessage = const DialogMessage.empty(),
     this.generalStatus = GeneralStatus.initial,
   });
@@ -20,6 +21,7 @@ class EmployeesState extends Equatable implements StatusState {
   final int pageSize;
   final int total;
   final int totalPages;
+  final List<repo.WorkShift> shiftCatalog;
 
   @override
   final DialogMessage dialogMessage;
@@ -35,6 +37,7 @@ class EmployeesState extends Equatable implements StatusState {
     int? pageSize,
     int? total,
     int? totalPages,
+    List<repo.WorkShift>? shiftCatalog,
     DialogMessage? dialogMessage,
     GeneralStatus? generalStatus,
   }) {
@@ -46,6 +49,7 @@ class EmployeesState extends Equatable implements StatusState {
       pageSize: pageSize ?? this.pageSize,
       total: total ?? this.total,
       totalPages: totalPages ?? this.totalPages,
+      shiftCatalog: shiftCatalog ?? this.shiftCatalog,
       dialogMessage: dialogMessage ?? this.dialogMessage,
       generalStatus: generalStatus ?? this.generalStatus,
     );
@@ -60,6 +64,7 @@ class EmployeesState extends Equatable implements StatusState {
         pageSize,
         total,
         totalPages,
+        shiftCatalog,
         dialogMessage,
         generalStatus,
       ];

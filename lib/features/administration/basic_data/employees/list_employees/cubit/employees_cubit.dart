@@ -11,15 +11,35 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 part 'employees_state.dart';
 
 class EmployeesCubit extends Cubit<EmployeesState> {
-  EmployeesCubit(this._repository) : super(const EmployeesState());
+  EmployeesCubit(
+    this._repository, {
+    repo.AttendanceRepository? attendanceRepository,
+  })  : _attendanceRepository = attendanceRepository,
+        super(const EmployeesState());
 
   final repo.EmployeesAdminRepository _repository;
+  final repo.AttendanceRepository? _attendanceRepository;
   Timer? _searchDebounce;
   int _listRequest = 0;
   bool? _activeFilter = true;
   String? _contractTypeFilter;
+  String? _shiftFilter;
+
   bool? get activeFilter => _activeFilter;
   String? get contractTypeFilter => _contractTypeFilter;
+  String? get shiftFilter => _shiftFilter;
+
+  Future<void> loadShiftCatalog() async {
+    final attendance = _attendanceRepository;
+    if (attendance == null) return;
+    final result = await attendance.workShifts();
+    if (isClosed) return;
+    result.when(
+      ok: (shifts) => emit(state.copyWith(
+          shiftCatalog: shifts.where((shift) => shift.active).toList())),
+      err: (_) {},
+    );
+  }
 
   Future<void> filterActive(bool? isActive) async {
     _activeFilter = isActive;
@@ -29,6 +49,12 @@ class EmployeesCubit extends Cubit<EmployeesState> {
 
   Future<void> filterContractType(String? contractType) async {
     _contractTypeFilter = contractType;
+    _searchDebounce?.cancel();
+    await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
+  }
+
+  Future<void> filterShift(String? shiftFilter) async {
+    _shiftFilter = shiftFilter;
     _searchDebounce?.cancel();
     await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
   }
@@ -60,6 +86,36 @@ class EmployeesCubit extends Cubit<EmployeesState> {
 
   void changeSelected(repo.EmployeeAdmin? selected) {
     emit(state.copyWith(selected: selected));
+  }
+
+  Future<List<repo.EmployeeAdmin>> employeesMatchingFilters() async {
+    final attendance = _attendanceRepository;
+    if (attendance == null) return state.list;
+    final items = <repo.EmployeeAdmin>[];
+    var page = 1;
+    while (true) {
+      final result = await attendance.employeesDirectory(
+        page: page,
+        pageSize: 200,
+        search: state.query.isEmpty ? null : state.query,
+        isActive: _activeFilter,
+        contractType:
+            _contractTypeFilter == 'UNSPECIFIED' ? null : _contractTypeFilter,
+        contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
+        shiftId: _shiftFilter,
+      );
+      if (result case Err(:final failure)) {
+        throw FailureGeneric.message(
+          failure: failure,
+          messageResult: 'No se pudo listar funcionarios',
+        );
+      }
+      final data = result.valueOrNull()!;
+      items.addAll(data.items);
+      if (page >= data.totalPages) break;
+      page++;
+    }
+    return items;
   }
 
   Future<void> deleteLogically(repo.EmployeeAdmin item) async {
@@ -157,14 +213,29 @@ class EmployeesCubit extends Cubit<EmployeesState> {
       ),
     );
 
-    final result = await _repository.list(
-      page: page,
-      pageSize: pageSize,
-      search: search.isEmpty ? null : search,
-      isActive: _activeFilter,
-      contractType: _contractTypeFilter == 'UNSPECIFIED' ? null : _contractTypeFilter,
-      contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
-    );
+    final attendance = _attendanceRepository;
+    final result = attendance != null
+        ? await attendance.employeesDirectory(
+            page: page,
+            pageSize: pageSize,
+            search: search.isEmpty ? null : search,
+            isActive: _activeFilter,
+            contractType: _contractTypeFilter == 'UNSPECIFIED'
+                ? null
+                : _contractTypeFilter,
+            contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
+            shiftId: _shiftFilter,
+          )
+        : await _repository.list(
+            page: page,
+            pageSize: pageSize,
+            search: search.isEmpty ? null : search,
+            isActive: _activeFilter,
+            contractType: _contractTypeFilter == 'UNSPECIFIED'
+                ? null
+                : _contractTypeFilter,
+            contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
+          );
 
     if (isClosed || request != _listRequest) return;
 

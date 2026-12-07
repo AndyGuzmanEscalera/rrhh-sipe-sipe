@@ -39,6 +39,16 @@ List<AppDataGridColumn<EmployeeAdmin>> employeesTableColumns() {
       mobilePriority: 20,
     ),
     AppDataGridColumn<EmployeeAdmin>(
+      key: 'shift',
+      label: 'Turno',
+      width: 150,
+      value: (item) =>
+          item.assignedShiftName?.trim().isNotEmpty == true
+              ? item.assignedShiftName!
+              : 'Sin turno asignado',
+      mobilePriority: 25,
+    ),
+    AppDataGridColumn<EmployeeAdmin>(
       key: 'email',
       label: 'Correo',
       value: (item) => item.email,

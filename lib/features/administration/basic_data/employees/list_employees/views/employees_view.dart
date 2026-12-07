@@ -27,7 +27,9 @@ class EmployeesView extends StatelessWidget {
       ],
       child: FullWidgetGeneric(
         onInit: () {
-          context.read<EmployeesCubit>().get();
+          final cubit = context.read<EmployeesCubit>();
+          cubit.loadShiftCatalog();
+          cubit.get();
         },
         child: const EmployeesBody(),
       ),

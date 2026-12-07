@@ -16,6 +16,8 @@ class EmployeeAdmin extends Equatable {
     this.positionId,
     this.positionName,
     this.contractType,
+    this.assignedShiftId,
+    this.assignedShiftName,
   });
 
   final String id;
@@ -29,6 +31,8 @@ class EmployeeAdmin extends Equatable {
   final String? positionId;
   final String? positionName;
   final String? contractType;
+  final String? assignedShiftId;
+  final String? assignedShiftName;
   final bool isActive;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -48,6 +52,8 @@ class EmployeeAdmin extends Equatable {
         positionId,
         positionName,
         contractType,
+        assignedShiftId,
+        assignedShiftName,
         isActive,
         createdAt,
         updatedAt,

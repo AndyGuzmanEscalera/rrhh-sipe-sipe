@@ -79,6 +79,8 @@ extension EmployeeAdminResponseMapper on EmployeeAdminResponse {
         positionId: positionId,
         positionName: positionName,
         contractType: contractType,
+        assignedShiftId: assignedShiftId,
+        assignedShiftName: assignedShiftName,
         isActive: isActive,
         createdAt: createdAt,
         updatedAt: updatedAt,

@@ -32,7 +32,11 @@ Future<List<int>> buildAttendancePdf(
       asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes));
   final days = report.days.where((day) {
     final excluded = day.excludedRecordIds.toSet();
-    return day.records.any((mark) => !excluded.contains(mark.recordId));
+    final hasActiveMarks =
+        day.records.any((mark) => !excluded.contains(mark.recordId));
+    final hasExitAuthorization = day.exitAuthorization?.isActive == true ||
+        (day.justificationObservation?.trim().isNotEmpty ?? false);
+    return hasActiveMarks || hasExitAuthorization;
   }).toList()
     ..sort((a, b) => a.date.compareTo(b.date));
   // Un día con horario institucional partido también necesita sus cuatro horas.
@@ -126,6 +130,7 @@ Future<List<int>> buildAttendancePdf(
           'Horas extra (min)',
           'Atraso (min)',
           'Estado',
+          'Observación',
         ],
         data: days.map((day) => _attendanceRow(day, split)).toList(),
         border: const pw.TableBorder(
@@ -149,7 +154,8 @@ Future<List<int>> buildAttendancePdf(
             i: const pw.FlexColumnWidth(1),
           (split ? 5 : 3): const pw.FlexColumnWidth(1.35),
           (split ? 6 : 4): const pw.FlexColumnWidth(1.15),
-          (split ? 7 : 5): const pw.FlexColumnWidth(1.2),
+          (split ? 7 : 5): const pw.FlexColumnWidth(1.0),
+          (split ? 8 : 6): const pw.FlexColumnWidth(2.2),
         },
       ),
       if (days.isEmpty)
@@ -225,6 +231,7 @@ List<String> _attendanceRow(ServerAttendanceDay day, bool split) {
     _pdfMinutes(day.overtimeMinutes),
     _pdfMinutes(day.lateMinutes),
     attendanceStatusLabel(day.status),
+    attendanceExitSheetObservation(day),
   ];
 }
 

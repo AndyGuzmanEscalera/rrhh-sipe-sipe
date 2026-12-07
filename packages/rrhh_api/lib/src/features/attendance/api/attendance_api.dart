@@ -169,6 +169,32 @@ class AttendanceApi {
         operation: 'attendance.reviewMarks',
       );
 
+  Future<Map<String, dynamic>> saveExitAuthorization(
+    String employeeId,
+    String day, {
+    required String authorizedFrom,
+    required String authorizedTo,
+    required String reason,
+    String? sheetNumber,
+  }) =>
+      _api.put(
+        '/rrhh/attendance/employees/$employeeId/days/$day/exit-authorization',
+        data: {
+          'authorized_from': authorizedFrom,
+          'authorized_to': authorizedTo,
+          'reason': reason,
+          if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
+            'sheet_number': sheetNumber.trim(),
+        },
+        operation: 'attendance.exitAuthorization.save',
+      );
+
+  Future<void> voidExitAuthorization(String employeeId, String day) =>
+      _api.delete(
+        '/rrhh/attendance/employees/$employeeId/days/$day/exit-authorization',
+        operation: 'attendance.exitAuthorization.void',
+      );
+
   Future<Map<String, dynamic>> setRecordActivation(
           String recordId, bool isActive,
           {String? reason}) =>

@@ -649,6 +649,7 @@ class _DailyReportTableState extends State<_DailyReportTable> {
         builder: (context) => canReview
             ? MarkReviewDialog(
                 day: day,
+                employeeId: widget.employeeId,
                 save: (decisions, reason) => sl<AttendanceRepository>()
                     .reviewMarks(
                         widget.employeeId,

@@ -9,9 +9,15 @@ import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 
 class MarkReviewDialog extends StatefulWidget {
-  const MarkReviewDialog({required this.day, required this.save, super.key});
+  const MarkReviewDialog({
+    required this.day,
+    required this.employeeId,
+    required this.save,
+    super.key,
+  });
 
   final ServerAttendanceDay day;
+  final String employeeId;
   final Future<Result<void, Failure>> Function(Map<String, String>, String)
       save;
 
@@ -28,9 +34,70 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
   final _beforeExclusion = <String, String?>{};
   final _form = GlobalKey<FormState>();
   final _reasonField = GlobalKey<FormFieldState<String>>();
+  final _sheetNumber = TextEditingController();
   String _reason = '';
   String? _error;
   bool _saving = false;
+  late bool _justifyExitSheet;
+  late DateTime _authFrom;
+  late DateTime _authTo;
+  bool _voidExitSheet = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = widget.day.exitAuthorization;
+    _justifyExitSheet = auth?.isActive == true;
+    _authFrom = auth?.authorizedFrom ??
+        DateTime(widget.day.date.year, widget.day.date.month, widget.day.date.day,
+            9);
+    _authTo = auth?.authorizedTo ??
+        DateTime(widget.day.date.year, widget.day.date.month, widget.day.date.day,
+            17);
+    if (auth?.reason.isNotEmpty == true) {
+      _reason = auth!.reason;
+    }
+    _sheetNumber.text = auth?.sheetNumber ?? '';
+  }
+
+  @override
+  void dispose() {
+    _sheetNumber.dispose();
+    super.dispose();
+  }
+
+  bool _hasMark(String kind) => switch (kind) {
+        'morning_entry' => widget.day.morningEntry != null,
+        'morning_exit' => widget.day.morningExit != null,
+        'afternoon_entry' => widget.day.afternoonEntry != null,
+        'final_exit' => widget.day.finalExit != null,
+        _ => false,
+      };
+
+  Future<void> _pickMoment(bool start) async {
+    final base = start ? _authFrom : _authTo;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: base,
+      firstDate: widget.day.date.subtract(const Duration(days: 1)),
+      lastDate: widget.day.date.add(const Duration(days: 1)),
+      locale: const Locale('es', 'BO'),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(base),
+    );
+    if (time == null || !mounted) return;
+    final value = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    setState(() {
+      if (start) {
+        _authFrom = value;
+      } else {
+        _authTo = value;
+      }
+    });
+  }
 
   bool _isActive(String recordId) {
     final decision = _decisions[recordId];
@@ -81,16 +148,57 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
       _saving = true;
       _error = null;
     });
-    final result =
-        await widget.save(reset ? {} : Map.of(_decisions), _reason.trim());
+    final repository = sl<AttendanceRepository>();
+    final dayKey = DateFormat('yyyy-MM-dd').format(widget.day.date);
+    final markChanged = reset || _decisions.isNotEmpty;
+    if (markChanged) {
+      final markResult =
+          await widget.save(reset ? {} : Map.of(_decisions), _reason.trim());
+      if (!mounted) return;
+      final markOk = markResult.when(ok: (_) => true, err: (_) => false);
+      if (!markOk) {
+        markResult.when(
+          ok: (_) {},
+          err: (failure) => setState(() {
+            _error = failure.message;
+            _saving = false;
+          }),
+        );
+        return;
+      }
+    }
+    if (_voidExitSheet) {
+      final voidResult =
+          await repository.voidExitAuthorization(widget.employeeId, dayKey);
+      if (!mounted) return;
+      return voidResult.when(
+        ok: (_) => Navigator.pop(context, true),
+        err: (failure) => setState(() {
+          _error = failure.message;
+          _saving = false;
+        }),
+      );
+    }
+    if (_justifyExitSheet) {
+      final exitResult = await repository.saveExitAuthorization(
+        widget.employeeId,
+        dayKey,
+        authorizedFrom: _authFrom,
+        authorizedTo: _authTo,
+        reason: _reason.trim(),
+        sheetNumber: _sheetNumber.text,
+      );
+      if (!mounted) return;
+      return exitResult.when(
+        ok: (_) => Navigator.pop(context, true),
+        err: (failure) => setState(() {
+          _error = failure.message;
+          _saving = false;
+        }),
+      );
+    }
     if (!mounted) return;
-    result.when(
-      ok: (_) => Navigator.pop(context, true),
-      err: (failure) => setState(() {
-        _error = failure.message;
-        _saving = false;
-      }),
-    );
+    Navigator.pop(context, true);
   }
 
   @override
@@ -160,7 +268,68 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _ReviewSchedule(day: day, labels: labels),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
+                      for (final kind in day.eventKinds)
+                        if (labels.containsKey(kind) && !_hasMark(kind))
+                          _MissingMarkRow(
+                            label: labels[kind]!,
+                            justified: day.exitAuthorization?.isActive == true &&
+                                (day.exitAuthorization?.justifiedMissingEvents
+                                        .contains(kind) ??
+                                    false),
+                          ),
+                      const SizedBox(height: 10),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: _justifyExitSheet,
+                        activeColor: UiColors.primary,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() {
+                                  _justifyExitSheet = value;
+                                  _voidExitSheet = false;
+                                }),
+                        title: const Text('Justificar por hoja de salida',
+                            style: TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                      if (_justifyExitSheet) ...[
+                        Row(children: [
+                          Expanded(
+                              child: _DateTimeField(
+                                  label: 'Desde',
+                                  value: _authFrom,
+                                  onTap: _saving ? null : () => _pickMoment(true))),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: _DateTimeField(
+                                  label: 'Hasta',
+                                  value: _authTo,
+                                  onTap: _saving ? null : () => _pickMoment(false))),
+                        ]),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _sheetNumber,
+                          decoration: const InputDecoration(
+                            labelText: 'N.º de hoja de salida (opcional)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          maxLength: 100,
+                          enabled: !_saving,
+                        ),
+                      ] else if (day.exitAuthorization?.isActive == true) ...[
+                        TextButton.icon(
+                          onPressed: _saving
+                              ? null
+                              : () => setState(() => _voidExitSheet = true),
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          label: Text(_voidExitSheet
+                              ? 'Se anulará al guardar'
+                              : 'Anular justificación activa'),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
                       if (day.records.isEmpty)
                         const Text('No hay marcaciones para este día.'),
                       for (final mark in day.records)
@@ -203,10 +372,16 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                         maxLines: 3,
                         maxLength: 300,
                         onChanged: (value) => _reason = value,
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                                ? 'Ingrese un motivo.'
-                                : null,
+                        validator: (value) {
+                          final needsReason = _justifyExitSheet ||
+                              _voidExitSheet ||
+                              _decisions.isNotEmpty;
+                          if (!needsReason) return null;
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Ingrese un motivo.';
+                          }
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -270,6 +445,63 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
       ),
     );
   }
+}
+
+class _MissingMarkRow extends StatelessWidget {
+  const _MissingMarkRow({required this.label, required this.justified});
+  final String label;
+  final bool justified;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          Icon(
+            justified ? Icons.verified_outlined : Icons.warning_amber_rounded,
+            size: 18,
+            color: justified ? UiColors.primary : UiColors.warning,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              justified
+                  ? '$label sin marcación — justificada por hoja de salida'
+                  : '$label esperada sin marcación',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: justified ? UiColors.primary : UiColors.textSecondary,
+              ),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _DateTimeField extends StatelessWidget {
+  const _DateTimeField(
+      {required this.label, required this.value, required this.onTap});
+  final String label;
+  final DateTime value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+            isDense: true,
+            enabled: onTap != null,
+          ),
+          child: Text(
+            DateFormat('dd/MM/yyyy HH:mm').format(value),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
 }
 
 class _ReviewSchedule extends StatelessWidget {

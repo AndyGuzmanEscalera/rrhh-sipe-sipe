@@ -204,6 +204,24 @@ class ServerAttendanceSuggestion {
   final String? suggestedRecordId;
 }
 
+class ServerExitAuthorization {
+  ServerExitAuthorization.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        authorizedFrom = DateTime.parse(j['authorized_from'] as String),
+        authorizedTo = DateTime.parse(j['authorized_to'] as String),
+        reason = j['reason'] as String,
+        sheetNumber = j['sheet_number'] as String?,
+        isActive = j['is_active'] as bool? ?? true,
+        observation = j['observation'] as String,
+        justifiedMissingEvents = List.unmodifiable(
+            _strings(j['justified_missing_events'] ?? j['justified_missing']));
+  final String id, reason, observation;
+  final DateTime authorizedFrom, authorizedTo;
+  final String? sheetNumber;
+  final bool isActive;
+  final List<String> justifiedMissingEvents;
+}
+
 class ServerAttendanceIncident {
   ServerAttendanceIncident.fromJson(AttendanceJson j)
       : type = j['type'] as String,
@@ -263,7 +281,12 @@ class ServerAttendanceDay {
             _rows(j['incidents']).map(ServerAttendanceIncident.fromJson)),
         suggestions = List.unmodifiable(
             _rows(j['suggestions']).map(ServerAttendanceSuggestion.fromJson)),
-        pending = List.unmodifiable(_strings(j['pending_configuration']));
+        pending = List.unmodifiable(_strings(j['pending_configuration'])),
+        exitAuthorization = j['exit_authorization'] == null
+            ? null
+            : ServerExitAuthorization.fromJson(
+                Map<String, dynamic>.from(j['exit_authorization'] as Map)),
+        justificationObservation = j['justification_observation'] as String?;
   static List<num> _entryTolerances(AttendanceJson json) {
     final schedule = json['schedule'] as Map?;
     final parameters = json['parameters_snapshot'] as Map?;
@@ -298,6 +321,8 @@ class ServerAttendanceDay {
   final List<ServerAttendanceIncident> incidents;
   final List<ServerAttendanceSuggestion> suggestions;
   final List<String> pending;
+  final ServerExitAuthorization? exitAuthorization;
+  final String? justificationObservation;
 }
 
 class ServerAttendanceCalendarDay {

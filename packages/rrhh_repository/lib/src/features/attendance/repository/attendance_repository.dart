@@ -171,6 +171,31 @@ class AttendanceRepository {
         await _api.reviewMarks(employeeId, shiftId, day, decisions, reason);
       });
 
+  Future<Result<void, Failure>> saveExitAuthorization(
+    String employeeId,
+    String day, {
+    required DateTime authorizedFrom,
+    required DateTime authorizedTo,
+    required String reason,
+    String? sheetNumber,
+  }) =>
+      _read('saveExitAuthorization', () async {
+        await _api.saveExitAuthorization(
+          employeeId,
+          day,
+          authorizedFrom: _moment(authorizedFrom),
+          authorizedTo: _moment(authorizedTo),
+          reason: reason,
+          sheetNumber: sheetNumber,
+        );
+      });
+
+  Future<Result<void, Failure>> voidExitAuthorization(
+          String employeeId, String day) =>
+      _read('voidExitAuthorization', () async {
+        await _api.voidExitAuthorization(employeeId, day);
+      });
+
   Future<Result<void, Failure>> setRecordActivation(
     String recordId,
     bool isActive, {

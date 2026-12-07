@@ -18,8 +18,15 @@ const attendanceMonths = [
   'Diciembre'
 ];
 
+String attendanceExitSheetObservation(ServerAttendanceDay day) =>
+    day.justificationObservation?.trim().isNotEmpty == true
+        ? day.justificationObservation!.trim()
+        : '—';
+
 String attendanceObservations(ServerAttendanceDay day) {
+  final exitSheet = day.justificationObservation?.trim();
   final messages = {
+    if (exitSheet != null && exitSheet.isNotEmpty) exitSheet,
     for (final incident in day.incidents) incident.description,
     for (final suggestion in day.suggestions) suggestion.description,
     for (final pending in day.pending) attendanceDependency(pending),
@@ -43,11 +50,13 @@ String attendanceStatusLabel(String status) =>
       'OBSERVATION': 'Observación',
       'ANOMALY': 'Anomalía',
       'NO_DATA': 'Sin datos',
-      'IN_PROGRESS': 'En curso'
+      'IN_PROGRESS': 'En curso',
+      'JUSTIFIED': 'Justificado',
     }[status] ??
     'Sin clasificar';
 Color attendanceStatusColor(String status) => switch (status) {
       'NORMAL' => UiColors.success,
+      'JUSTIFIED' => UiColors.primary,
       'OBSERVATION' => UiColors.warning,
       'ANOMALY' => UiColors.danger,
       _ => UiColors.textMuted,

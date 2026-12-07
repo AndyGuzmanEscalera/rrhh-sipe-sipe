@@ -8,6 +8,8 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     this.shifts = const [],
     this.assignments = const [],
     this.shiftSelection = 'none',
+    this.initialShiftSelection = 'none',
+    this.shiftCatalogAvailable = false,
     this.shiftError = '',
     this.dialogMessage = const DialogMessage.empty(),
     this.generalStatus = GeneralStatus.initial,
@@ -18,10 +20,21 @@ class UpsertEmployeesState extends Equatable implements StatusState {
   final bool catalogLoaded;
   final List<repo.WorkShift> shifts;
   final List<repo.EmployeeShiftAssignment> assignments;
-  final String shiftSelection, shiftError;
+  final String shiftSelection;
+  final String initialShiftSelection;
+  final bool shiftCatalogAvailable;
+  final String shiftError;
 
   bool get catalogReady =>
       catalogLoaded && units.isNotEmpty && positions.isNotEmpty;
+
+  repo.WorkShift? get selectedShift {
+    if (shiftSelection == 'none') return null;
+    for (final shift in shifts) {
+      if (shift.id == shiftSelection) return shift;
+    }
+    return null;
+  }
 
   @override
   final DialogMessage dialogMessage;
@@ -36,6 +49,8 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     List<repo.WorkShift>? shifts,
     List<repo.EmployeeShiftAssignment>? assignments,
     String? shiftSelection,
+    String? initialShiftSelection,
+    bool? shiftCatalogAvailable,
     String? shiftError,
     DialogMessage? dialogMessage,
     GeneralStatus? generalStatus,
@@ -47,6 +62,8 @@ class UpsertEmployeesState extends Equatable implements StatusState {
       shifts: shifts ?? this.shifts,
       assignments: assignments ?? this.assignments,
       shiftSelection: shiftSelection ?? this.shiftSelection,
+      initialShiftSelection: initialShiftSelection ?? this.initialShiftSelection,
+      shiftCatalogAvailable: shiftCatalogAvailable ?? this.shiftCatalogAvailable,
       shiftError: shiftError ?? this.shiftError,
       dialogMessage: dialogMessage ?? this.dialogMessage,
       generalStatus: generalStatus ?? this.generalStatus,
@@ -61,6 +78,8 @@ class UpsertEmployeesState extends Equatable implements StatusState {
         shifts,
         assignments,
         shiftSelection,
+        initialShiftSelection,
+        shiftCatalogAvailable,
         shiftError,
         dialogMessage,
         generalStatus,

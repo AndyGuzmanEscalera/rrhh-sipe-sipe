@@ -2,6 +2,7 @@ import 'package:rrhh_repository/rrhh_repository.dart' as repo;
 import 'package:rrhh_sipe_sipe/core/helpers/dialog_message.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/status_state.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
+import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
 import 'package:equatable/equatable.dart';
 import 'package:failures/failures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -83,6 +84,48 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     final unitsPage = unitsResult.valueOrNull()!;
     final positionsPage = positionsResult.valueOrNull()!;
 
+    var shifts = const <repo.WorkShift>[];
+    var assignments = const <repo.EmployeeShiftAssignment>[];
+    var shiftSelection = employeeShiftNoneValue;
+    var shiftCatalogAvailable = false;
+    var shiftError = '';
+
+    final attendance = _attendanceRepository;
+    if (attendance != null) {
+      final shiftsResult = await attendance.workShifts();
+      if (isClosed) return;
+      shiftsResult.when(
+        ok: (items) {
+          shifts = items;
+          shiftCatalogAvailable = true;
+        },
+        err: (failure) {
+          shiftError = FailureGeneric.message(
+            failure: failure,
+            messageResult: 'No se pudieron cargar los turnos',
+          );
+        },
+      );
+
+      if (editing != null && shiftCatalogAvailable) {
+        final assignmentsResult =
+            await attendance.shiftAssignments(employeeId: editing.id);
+        if (isClosed) return;
+        assignmentsResult.when(
+          ok: (rows) => assignments = rows,
+          err: (failure) {
+            shiftError = FailureGeneric.message(
+              failure: failure,
+              messageResult: 'No se pudo consultar el turno asignado',
+            );
+          },
+        );
+        final currentId = currentEmployeeShiftId(assignments, DateTime.now());
+        shiftSelection =
+            currentId == null ? employeeShiftNoneValue : currentId;
+      }
+    }
+
     emit(
       state.copyWith(
         units: _unitsCatalog(
@@ -93,6 +136,12 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           positions: positionsPage,
           editing: editing,
         ),
+        shifts: shifts,
+        assignments: assignments,
+        shiftSelection: shiftSelection,
+        initialShiftSelection: shiftSelection,
+        shiftCatalogAvailable: shiftCatalogAvailable,
+        shiftError: shiftError,
         catalogLoaded: true,
       ),
     );
@@ -148,10 +197,27 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         ? await _employeesRepository.create(input)
         : await _employeesRepository.update(createdId, input);
     if (isClosed) return;
-    result.when(
-      ok: (employee) {
+    await result.when(
+      ok: (employee) async {
         _createdEmployeeId = employee.id;
+        final shiftMessage =
+            await _persistShiftIfNeeded(employee.id, isCreate: createdId == null);
+        if (isClosed) return;
+        if (shiftMessage != null) {
+          emit(
+            state.copyWith(
+              generalStatus: GeneralStatus.error,
+              dialogMessage: DialogMessage(
+                title: 'Turno no asignado',
+                message:
+                    'El funcionario se guardó en Correspondencia, pero el turno no se pudo asignar: $shiftMessage',
+              ),
+            ),
+          );
+          return;
+        }
         emit(state.copyWith(
+          initialShiftSelection: state.shiftSelection,
           generalStatus: GeneralStatus.success,
           dialogMessage: const DialogMessage(
               title: 'Éxito', message: 'Funcionario registrado correctamente.'),
@@ -210,12 +276,31 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     );
 
     if (isClosed) return;
-    result.when(
-      ok: (_) => emit(state.copyWith(
+    await result.when(
+      ok: (_) async {
+        final shiftMessage = await _persistShiftIfNeeded(entity.id);
+        if (isClosed) return;
+        if (shiftMessage != null) {
+          emit(
+            state.copyWith(
+              generalStatus: GeneralStatus.error,
+              dialogMessage: DialogMessage(
+                title: 'Turno no actualizado',
+                message:
+                    'Los datos del funcionario se actualizaron, pero el turno no se pudo guardar: $shiftMessage',
+              ),
+            ),
+          );
+          return;
+        }
+        emit(state.copyWith(
+          initialShiftSelection: state.shiftSelection,
           generalStatus: GeneralStatus.success,
           dialogMessage: const DialogMessage(
               title: 'Éxito',
-              message: 'Funcionario actualizado correctamente.'))),
+              message: 'Funcionario actualizado correctamente.'),
+        ));
+      },
       err: (failure) {
         emit(
           state.copyWith(
@@ -230,6 +315,41 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           ),
         );
       },
+    );
+  }
+
+  Future<String?> _persistShiftIfNeeded(String employeeId,
+      {bool isCreate = false}) async {
+    final attendance = _attendanceRepository;
+    if (attendance == null || !state.shiftCatalogAvailable) return null;
+    if (state.shiftSelection == state.initialShiftSelection) return null;
+
+    final removing = state.shiftSelection == employeeShiftNoneValue;
+    final hadAssignment = state.initialShiftSelection != employeeShiftNoneValue;
+    final changing = hadAssignment &&
+        !removing &&
+        state.shiftSelection != employeeShiftNoneValue;
+    final assigningFirst = !hadAssignment && !removing;
+
+    String? effectiveFrom;
+    if (!assigningFirst && (changing || removing || hadAssignment)) {
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      effectiveFrom =
+          '${tomorrow.year.toString().padLeft(4, '0')}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
+    }
+
+    final shiftId = removing ? null : state.shiftSelection;
+    final result = await attendance.changeShift(
+      employeeId,
+      shiftId,
+      effectiveFrom: effectiveFrom,
+    );
+    return result.when(
+      ok: (_) => null,
+      err: (failure) => FailureGeneric.message(
+        failure: failure,
+        messageResult: 'Error al asignar el turno',
+      ),
     );
   }
 

@@ -22,6 +22,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
   final unit = ControllerFieldDropdown<String>();
   final position = ControllerFieldDropdown<String>();
   final contractType = ControllerFieldDropdown<String>();
+  final shift = ControllerFieldDropdown<String>();
 
   static UpsertEmployeesInherited of(BuildContext context) {
     final result =
@@ -84,6 +85,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
     unit.clear();
     position.clear();
     contractType.clear();
+    shift.clear();
   }
 
   void dispose() {
@@ -95,6 +97,7 @@ class UpsertEmployeesInherited extends InheritedWidget {
     unit.dispose();
     position.dispose();
     contractType.dispose();
+    shift.dispose();
   }
 
   @override

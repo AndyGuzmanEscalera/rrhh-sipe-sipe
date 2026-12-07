@@ -1,3 +1,4 @@
+import 'package:rrhh_repository/rrhh_repository.dart' as repo;
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/full_widget_generics.dart';
@@ -7,7 +8,9 @@ import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/core/util/form/models/form_option.dart';
 import 'package:rrhh_sipe_sipe/core/util/form/validator_field/valid.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/list_employees/cubit/employees_cubit.dart';
+import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/cubit/upsert_employees_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/upsert_employees_inherited.dart';
 import 'package:rrhh_sipe_sipe/injection/injection_bloc.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/app_form_dialog.dart';
@@ -68,6 +71,22 @@ class UpsertEmployeesView extends StatelessWidget {
           ListenerPro<UpsertEmployeesCubit, UpsertEmployeesState>().event(
             onSuccess: (_) => listCubit.get(),
           ),
+          BlocListener<UpsertEmployeesCubit, UpsertEmployeesState>(
+            listenWhen: (previous, current) =>
+                previous.shiftSelection != current.shiftSelection ||
+                (!previous.catalogLoaded && current.catalogLoaded),
+            listener: (context, state) {
+              final inheritedWidget = UpsertEmployeesInherited.of(context);
+              final options = employeeShiftDropdownOptions(
+                catalog: state.shifts,
+                currentShiftId: state.shiftSelection == employeeShiftNoneValue
+                    ? null
+                    : state.shiftSelection,
+              );
+              _syncShiftDropdown(
+                  inheritedWidget, state.shiftSelection, options);
+            },
+          ),
         ],
         child: FullWidgetGeneric(
           onInit: () {
@@ -88,6 +107,35 @@ class UpsertEmployeesView extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+void _syncShiftDropdown(
+  UpsertEmployeesInherited inherited,
+  String selection,
+  List<repo.WorkShift> shiftOptions,
+) {
+  if (selection == employeeShiftNoneValue) {
+    inherited.shift.setDefaultValue(
+      const FormOption(
+        id: 0,
+        text: 'Sin turno asignado',
+        value: employeeShiftNoneValue,
+      ),
+    );
+    return;
+  }
+  for (final shift in shiftOptions) {
+    if (shift.id == selection) {
+      inherited.shift.setDefaultValue(
+        FormOption(
+          id: shift.id.hashCode,
+          text: shift.name,
+          value: shift.id,
+        ),
+      );
+      return;
+    }
   }
 }
 
@@ -157,6 +205,15 @@ class UpsertEmployeesBody extends StatelessWidget {
             .toList();
 
         final session = context.watch<AppSessionCubit?>()?.state.userSession;
+        final canAssignShift =
+            hasPermission(session, Permissions.attendanceManage) &&
+                state.shiftCatalogAvailable;
+        final shiftOptions = employeeShiftDropdownOptions(
+          catalog: state.shifts,
+          currentShiftId: state.shiftSelection == employeeShiftNoneValue
+              ? null
+              : state.shiftSelection,
+        );
         final isLoading = state.generalStatus == GeneralStatus.loading;
 
         return AppFormDialog(
@@ -262,6 +319,60 @@ class UpsertEmployeesBody extends StatelessWidget {
                     RequiredValid(error: 'Seleccione un cargo'),
                   ],
                 ),
+                if (canAssignShift) ...[
+                  const SizedBox(height: 4),
+                  AppDropdown<String>(
+                    controller: inherited.shift,
+                    label: 'Turno asignado (opcional)',
+                    enabled: !isLoading,
+                    items: [
+                      const FormOption(
+                        id: 0,
+                        text: 'Sin turno asignado',
+                        value: employeeShiftNoneValue,
+                      ),
+                      for (final shift in shiftOptions)
+                        FormOption(
+                          id: shift.id.hashCode,
+                          text: shift.name,
+                          value: shift.id,
+                        ),
+                    ],
+                    onChanged: (option) => upsertCubit.selectShift(
+                        option.value ?? employeeShiftNoneValue),
+                  ),
+                  if (state.selectedShift != null)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 6, bottom: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: UiColors.primarySoft,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: UiColors.primaryMuted),
+                      ),
+                      child: Text(
+                        employeeShiftScheduleSummary(state.selectedShift!),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: UiColors.primary,
+                        ),
+                      ),
+                    ),
+                  if (state.shiftError.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        state.shiftError,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: UiColors.warning,
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),

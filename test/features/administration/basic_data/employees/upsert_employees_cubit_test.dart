@@ -9,18 +9,21 @@ void main() {
     late _FakeEmployeesAdminRepository employeesRepository;
     late _FakeOrganizationalUnitsAdminRepository unitsRepository;
     late _FakePositionsAdminRepository positionsRepository;
+    late _FakeAttendanceRepository attendanceRepository;
 
     setUp(() {
       employeesRepository = _FakeEmployeesAdminRepository();
       unitsRepository = _FakeOrganizationalUnitsAdminRepository();
       positionsRepository = _FakePositionsAdminRepository();
+      attendanceRepository = _FakeAttendanceRepository();
     });
 
-    UpsertEmployeesCubit buildCubit() {
+    UpsertEmployeesCubit buildCubit({bool withAttendance = false}) {
       return UpsertEmployeesCubit(
         employeesRepository: employeesRepository,
         unitsRepository: unitsRepository,
         positionsRepository: positionsRepository,
+        attendanceRepository: withAttendance ? attendanceRepository : null,
       );
     }
 
@@ -141,6 +144,25 @@ void main() {
 
       expect(cubit.state.generalStatus, GeneralStatus.error);
       expect(cubit.state.dialogMessage.message, 'Error del servidor');
+      await cubit.close();
+    });
+
+    test('save con turno llama changeShift despues del alta', () async {
+      final cubit = buildCubit(withAttendance: true);
+      await cubit.init();
+      cubit.selectShift('shift-1');
+
+      await cubit.save(
+        firstName: 'Ana',
+        lastName: 'Rojas',
+        documentNumber: '998877',
+        unitId: _unit.id,
+        positionId: _position.id,
+      );
+
+      expect(cubit.state.generalStatus, GeneralStatus.success);
+      expect(attendanceRepository.lastChangeShiftId, 'e-new');
+      expect(attendanceRepository.lastChangeShiftValue, 'shift-1');
       await cubit.close();
     });
 
@@ -299,6 +321,43 @@ class _FakePositionsAdminRepository implements PositionsAdminRepository {
           ),
         );
   }
+
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAttendanceRepository implements AttendanceRepository {
+  String? lastChangeShiftId;
+  String? lastChangeShiftValue;
+
+  @override
+  Future<Result<void, Failure>> changeShift(String employeeId, String? shiftId,
+      {String? effectiveFrom}) async {
+    lastChangeShiftId = employeeId;
+    lastChangeShiftValue = shiftId;
+    return const Ok(null);
+  }
+
+  @override
+  Future<Result<List<WorkShift>, Failure>> workShifts() async => Ok([
+        WorkShift.fromJson({
+          'id': 'shift-1',
+          'name': 'Turno prueba',
+          'is_active': true,
+          'schedule_effective_from': '2026-01-01',
+          'blocks': [
+            {'entry_time': '08:00', 'exit_time': '16:00', 'entry_tolerance': 0},
+          ],
+        }),
+      ]);
+
+  @override
+  Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments({
+    String? employeeId,
+    String? from,
+    String? to,
+  }) async =>
+      const Ok([]);
 
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

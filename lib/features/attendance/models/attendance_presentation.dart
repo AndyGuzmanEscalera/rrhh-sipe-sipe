@@ -18,6 +18,13 @@ const attendanceMonths = [
   'Diciembre'
 ];
 
+/// Texto de observaciones para PDF (misma fuente que la grilla, en una línea).
+String attendancePdfObservations(ServerAttendanceDay day) {
+  final text = attendanceObservations(day);
+  if (text == '—') return '-';
+  return text.replaceAll('\n', ' | ');
+}
+
 String attendanceExitSheetObservation(ServerAttendanceDay day) {
   final parts = day.exitAuthorizations
       .where((auth) => auth.isActive)

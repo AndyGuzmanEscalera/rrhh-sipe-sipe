@@ -280,7 +280,7 @@ List<String> _attendanceRow(ServerAttendanceDay day, bool split) {
     _pdfMinutes(day.overtimeMinutes),
     _pdfMinutes(day.lateMinutes),
     attendanceStatusLabel(day.status),
-    _asciiObservation(attendanceExitSheetObservation(day)),
+    _asciiObservation(attendancePdfObservations(day)),
   ];
 }
 
@@ -299,4 +299,6 @@ String _printable(String value) =>
 
 String _asciiObservation(String value) => _printable(value)
     .replaceAll('\u00B7', '-')
-    .replaceAll('\u2014', '-');
+    .replaceAll('\u2014', '-')
+  // En dash / em dash del texto de papeleta (informe).
+    .replaceAll('\u2013', '-');

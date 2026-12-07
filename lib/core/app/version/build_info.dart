@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+/// Crédito del desarrollador mostrado en login y barra lateral (web).
+const kDeveloperCredit = 'Desarrollado por Valle Bytes Solutions';
+
 class BuildInfo {
   static const version =
       String.fromEnvironment('RRHH_VERSION', defaultValue: '1.0.0');
@@ -27,7 +30,7 @@ class BuildCredit extends StatelessWidget {
           '${BuildInfo.commit.isEmpty ? '' : ' · ${BuildInfo.commit}'}',
       if (local != null)
         '${DateFormat('dd/MM/yyyy HH:mm').format(local)} · La Paz',
-      'Desarrollado por Valle Bytes',
+      kDeveloperCredit,
     ];
     return Text(lines.join('\n'),
         textAlign: alignment,

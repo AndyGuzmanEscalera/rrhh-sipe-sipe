@@ -4,11 +4,13 @@ import 'package:rrhh_repository/rrhh_repository.dart';
 
 import '../../core/auth/permission_guard.dart';
 import '../../core/auth/permissions.dart';
+import '../../core/theme/ui_colors.dart';
 import '../../injection/get_it.dart';
 import '../../shared/widgets/app_surface.dart';
 import '../../shared/widgets/form/schedule_time_field.dart';
 import '../app/cubit/app_session_cubit.dart';
 import '../attendance/widgets/attendance_common.dart';
+import 'shift_schedule_logic.dart';
 
 class ShiftsPage extends StatelessWidget {
   const ShiftsPage({super.key});
@@ -150,7 +152,9 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${shift.blocks.length} jornada(s)'),
+                          Text(shift.blocks.length == 2
+                              ? 'Horario dividido'
+                              : 'Horario continuo'),
                           for (final block in shift.blocks)
                             Text(
                                 '${block.hours} · ${block.tolerance == null ? 'Tolerancia general' : '${block.tolerance} min'}'),
@@ -196,17 +200,41 @@ class _ShiftFormState extends State<_ShiftForm> {
       List.generate(2, (i) => TextEditingController(text: _block(i)?.exit));
   late final _tolerances = List.generate(
       2, (i) => TextEditingController(text: '${_block(i)?.tolerance ?? 0}'));
-  late int _count = widget.shift?.blocks.length == 2 ? 2 : 1;
-  late final _nextEntry =
-      List.generate(2, (i) => _block(i)?.startsNextDay ?? false);
-  late final _nextExit =
-      List.generate(2, (i) => _block(i)?.endsNextDay ?? false);
+  late ShiftScheduleKind _kind = widget.shift?.blocks.length == 2
+      ? ShiftScheduleKind.split
+      : ShiftScheduleKind.continuous;
   bool _saving = false;
   String? _error;
 
   ShiftBlock? _block(int index) {
     final blocks = widget.shift?.blocks ?? const [];
     return index < blocks.length ? blocks[index] : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controller in [..._entries, ..._exits, ..._tolerances]) {
+      controller.addListener(_refreshPreview);
+    }
+  }
+
+  void _refreshPreview() => setState(() {});
+
+  List<ResolvedShiftBlock>? _resolved() {
+    final count = _kind == ShiftScheduleKind.continuous ? 1 : 2;
+    final tolerances = <int>[];
+    for (var i = 0; i < count; i++) {
+      final value = int.tryParse(_tolerances[i].text.trim());
+      if (value == null) return null;
+      tolerances.add(value);
+    }
+    return resolveShiftBlocks(
+      kind: _kind,
+      entries: _entries.map((c) => c.text).toList(),
+      exits: _exits.map((c) => c.text).toList(),
+      tolerances: tolerances,
+    );
   }
 
   @override
@@ -218,6 +246,7 @@ class _ShiftFormState extends State<_ShiftForm> {
       ..._exits,
       ..._tolerances
     ]) {
+      controller.removeListener(_refreshPreview);
       controller.dispose();
     }
     super.dispose();
@@ -225,25 +254,15 @@ class _ShiftFormState extends State<_ShiftForm> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final blocks = [
-      for (var i = 0; i < _count; i++)
-        ShiftBlock(_entries[i].text, _exits[i].text,
-            int.parse(_tolerances[i].text.trim()),
-            startsNextDay: _nextEntry[i], endsNextDay: _nextExit[i]),
-    ];
-    String key(String clock, bool nextDay) => '${nextDay ? 1 : 0}$clock';
-    if (blocks.any((block) =>
-            key(block.entry, block.startsNextDay)
-                .compareTo(key(block.exit, block.endsNextDay)) >=
-            0) ||
-        (_count == 2 &&
-            key(blocks.first.exit, blocks.first.endsNextDay).compareTo(
-                    key(blocks.last.entry, blocks.last.startsNextDay)) >=
-                0) ||
-        (blocks.last.endsNextDay &&
-            blocks.last.exit.compareTo(blocks.first.entry) >= 0)) {
-      setState(() =>
-          _error = 'Ingrese las entradas y salidas en orden cronológico.');
+    final resolved = _resolved();
+    if (resolved == null) {
+      setState(() => _error =
+          'Revise las horas de ingreso y salida; deben seguir un orden válido.');
+      return;
+    }
+    final validation = validateResolvedBlocks(resolved);
+    if (validation != null) {
+      setState(() => _error = validation);
       return;
     }
     setState(() {
@@ -254,7 +273,7 @@ class _ShiftFormState extends State<_ShiftForm> {
       'name': _name.text.trim(),
       'description':
           _description.text.trim().isEmpty ? null : _description.text.trim(),
-      'blocks': blocks.map((block) => block.toJson()).toList(),
+      'blocks': resolved.map((block) => block.toShiftBlock().toJson()).toList(),
     });
     if (!mounted) return;
     result.when(
@@ -267,111 +286,248 @@ class _ShiftFormState extends State<_ShiftForm> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.shift == null ? 'Nuevo turno' : 'Editar turno'),
-        scrollable: true,
-        content: SizedBox(
-            width: 440,
-            child: Form(
-              key: _form,
-              child: AbsorbPointer(
-                  absorbing: _saving,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
-                          controller: _name,
-                          maxLength: 200,
-                          decoration:
-                              const InputDecoration(labelText: 'Nombre'),
-                          validator: (value) => value!.trim().isEmpty
-                              ? 'Ingrese el nombre.'
-                              : null),
-                      TextFormField(
-                          controller: _description,
-                          maxLength: 500,
-                          decoration: const InputDecoration(
-                              labelText: 'Descripción (opcional)')),
-                      DropdownButtonFormField<int>(
-                        value: _count,
-                        decoration:
-                            const InputDecoration(labelText: 'Tipo de jornada'),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 1, child: Text('Una jornada')),
-                          DropdownMenuItem(
-                              value: 2, child: Text('Dos jornadas')),
-                        ],
-                        onChanged: (value) => setState(() => _count = value!),
+  Widget build(BuildContext context) {
+    final resolved = _resolved();
+    final preview =
+        resolved == null ? null : buildShiftSummary(resolved);
+    final blockCount = _kind == ShiftScheduleKind.continuous ? 1 : 2;
+    return AlertDialog(
+      title: Text(widget.shift == null ? 'Nuevo turno' : 'Editar turno'),
+      scrollable: true,
+      content: SizedBox(
+          width: 500,
+          child: Form(
+            key: _form,
+            child: AbsorbPointer(
+                absorbing: _saving,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                        controller: _name,
+                        maxLength: 200,
+                        decoration: const InputDecoration(labelText: 'Nombre'),
+                        validator: (value) =>
+                            value!.trim().isEmpty ? 'Ingrese el nombre.' : null),
+                    TextFormField(
+                        controller: _description,
+                        maxLength: 500,
+                        decoration: const InputDecoration(
+                            labelText: 'Descripción (opcional)')),
+                    const SizedBox(height: 12),
+                    Text('Tipo de horario',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: UiColors.textPrimary)),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                          child: _ScheduleKindCard(
+                        title: 'Horario continuo',
+                        description:
+                            'Un solo bloque de ingreso y salida, incluso si cruza la medianoche.',
+                        selected: _kind == ShiftScheduleKind.continuous,
+                        onTap: () => setState(
+                            () => _kind = ShiftScheduleKind.continuous),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: _ScheduleKindCard(
+                        title: 'Horario dividido',
+                        description:
+                            'Dos bloques en el día, por ejemplo mañana y tarde, con descanso intermedio.',
+                        selected: _kind == ShiftScheduleKind.split,
+                        onTap: () =>
+                            setState(() => _kind = ShiftScheduleKind.split),
+                      )),
+                    ]),
+                    for (var i = 0; i < blockCount; i++) ...[
+                      const SizedBox(height: 12),
+                      _ShiftBlockCard(
+                        title: blockCount == 1
+                            ? 'Jornada'
+                            : (i == 0
+                                ? 'Primera jornada'
+                                : 'Segunda jornada'),
+                        entryController: _entries[i],
+                        exitController: _exits[i],
+                        toleranceController: _tolerances[i],
                       ),
-                      for (var i = 0; i < _count; i++) ...[
-                        const SizedBox(height: 14),
-                        if (_count == 2)
-                          Text(i == 0 ? 'Primera jornada' : 'Segunda jornada'),
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                  child: ScheduleTimeField(
-                                      controller: _entries[i],
-                                      label: 'Entrada',
-                                      validator: (value) => value!.isEmpty
-                                          ? 'Seleccione la hora.'
-                                          : null)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                  child: ScheduleTimeField(
-                                      controller: _exits[i],
-                                      label: 'Salida',
-                                      validator: (value) => value!.isEmpty
-                                          ? 'Seleccione la hora.'
-                                          : null)),
-                            ]),
-                        if (i > 0)
-                          CheckboxListTile(
-                            title: const Text('Entrada al día siguiente'),
-                            value: _nextEntry[i],
-                            onChanged: (value) =>
-                                setState(() => _nextEntry[i] = value!),
-                          ),
-                        CheckboxListTile(
-                          title: const Text('Salida al día siguiente'),
-                          value: _nextExit[i],
-                          onChanged: (value) =>
-                              setState(() => _nextExit[i] = value!),
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _tolerances[i],
-                          decoration: const InputDecoration(
-                              labelText: 'Tolerancia de entrada',
-                              suffixText: 'min',
-                              isDense: true,
-                              border: OutlineInputBorder()),
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            final minutes = int.tryParse(value!.trim());
-                            return minutes == null ||
-                                    minutes < 0 ||
-                                    minutes > 1440
-                                ? 'Ingrese de 0 a 1440 minutos.'
-                                : null;
-                          },
-                        ),
-                      ],
-                      if (_error != null)
-                        AttendanceNotice(_error!, error: true),
                     ],
-                  )),
-            )),
-        actions: [
-          TextButton(
-              onPressed: _saving ? null : () => Navigator.pop(context),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Guardando…' : 'Guardar')),
-        ],
+                    if (preview != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: UiColors.primarySoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: UiColors.primaryMuted),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Así será el horario de trabajo',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: UiColors.primary)),
+                            const SizedBox(height: 8),
+                            for (final line in preview.lines)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(line,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        color: UiColors.textSecondary)),
+                              ),
+                            Text(
+                                'Total horas laborales: ${formatTotalHours(preview.totalMinutes)}',
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: UiColors.textPrimary)),
+                            if (preview.crossesMidnight) ...[
+                              const SizedBox(height: 6),
+                              const Text(
+                                'El funcionario comienza a trabajar un día y termina al día siguiente.',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: UiColors.primary),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      AttendanceNotice(_error!, error: true),
+                    ],
+                  ],
+                )),
+          )),
+      actions: [
+        TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancelar')),
+        FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Guardando…' : 'Guardar')),
+      ],
+    );
+  }
+}
+
+class _ScheduleKindCard extends StatelessWidget {
+  const _ScheduleKindCard({
+    required this.title,
+    required this.description,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title, description;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? UiColors.primarySoft : UiColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+              color: selected ? UiColors.primary : UiColors.border, width: selected ? 1.5 : 1),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: selected
+                            ? UiColors.primary
+                            : UiColors.textPrimary)),
+                const SizedBox(height: 4),
+                Text(description,
+                    style: const TextStyle(
+                        fontSize: 11, color: UiColors.textSecondary, height: 1.25)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _ShiftBlockCard extends StatelessWidget {
+  const _ShiftBlockCard({
+    required this.title,
+    required this.entryController,
+    required this.exitController,
+    required this.toleranceController,
+  });
+
+  final String title;
+  final TextEditingController entryController, exitController, toleranceController;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: UiColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: UiColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: UiColors.textPrimary)),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  child: ScheduleTimeField(
+                      controller: entryController,
+                      label: 'Hora de ingreso',
+                      validator: (value) =>
+                          value!.isEmpty ? 'Seleccione la hora.' : null)),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: ScheduleTimeField(
+                      controller: exitController,
+                      label: 'Hora de salida',
+                      validator: (value) =>
+                          value!.isEmpty ? 'Seleccione la hora.' : null)),
+            ]),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: toleranceController,
+              decoration: const InputDecoration(
+                  labelText: 'Tolerancia de ingreso',
+                  suffixText: 'min',
+                  isDense: true,
+                  border: OutlineInputBorder()),
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                final minutes = int.tryParse(value!.trim());
+                return minutes == null || minutes < 0 || minutes > 1440
+                    ? 'Ingrese de 0 a 1440 minutos.'
+                    : null;
+              },
+            ),
+          ],
+        ),
       );
 }

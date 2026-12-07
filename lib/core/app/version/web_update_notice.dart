@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 
 import 'build_info.dart';
 import 'reload_guard.dart';
@@ -100,11 +101,16 @@ class _UpdateMonitorState extends State<_UpdateMonitor> {
               SafeArea(
                   bottom: false,
                   child: MaterialBanner(
-                    leading: const Icon(Icons.system_update_alt),
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primaryContainer,
-                    content: Text(
-                        'Nueva compilación de RRHH disponible (${next.$2}).'),
+                    leading: const Icon(Icons.system_update_alt,
+                        color: UiColors.primary),
+                    backgroundColor: UiColors.primarySoft,
+                    content: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        'Nueva compilación de RRHH disponible (${next.$2}).',
+                        style: const TextStyle(color: UiColors.textPrimary),
+                      ),
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => setState(() =>

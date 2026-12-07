@@ -328,10 +328,7 @@ class _ExitSlipHistoryDialogState extends State<_ExitSlipHistoryDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                              row.sheetNumber?.trim().isNotEmpty == true
-                                  ? 'N. ${row.sheetNumber} · ${row.reason}'
-                                  : row.reason,
+                          Text(row.reason,
                               style: const TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 13)),
                           Text('${fmt.format(row.authorizedFrom)} → ${fmt.format(row.authorizedTo)}',

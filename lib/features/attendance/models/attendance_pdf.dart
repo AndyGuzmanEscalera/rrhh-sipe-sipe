@@ -43,17 +43,17 @@ Future<List<int>> buildAttendancePdf(
   document.addPage(pw.MultiPage(
     maxPages: 400,
     pageFormat: PdfPageFormat.letter.landscape,
-    margin: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 28),
+    margin: const pw.EdgeInsets.symmetric(horizontal: 32, vertical: 22),
     theme: pw.ThemeData(
-        defaultTextStyle: const pw.TextStyle(color: _ink, fontSize: 10)),
+        defaultTextStyle: const pw.TextStyle(color: _ink, fontSize: 8)),
     header: (context) => pw.Container(
-      margin: const pw.EdgeInsets.only(bottom: 13),
-      padding: const pw.EdgeInsets.only(bottom: 10),
+      margin: const pw.EdgeInsets.only(bottom: 10),
+      padding: const pw.EdgeInsets.only(bottom: 8),
       decoration: const pw.BoxDecoration(
           border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 2))),
       child: pw.Row(children: [
-        pw.Image(crest, width: 48, height: 42, fit: pw.BoxFit.contain),
-        pw.SizedBox(width: 12),
+        pw.Image(crest, width: 40, height: 35, fit: pw.BoxFit.contain),
+        pw.SizedBox(width: 10),
         pw.Expanded(
             child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -61,29 +61,29 @@ Future<List<int>> buildAttendancePdf(
             pw.Text(AppIdentity.institution.toUpperCase(),
                 style: pw.TextStyle(
                     color: _accent,
-                    fontSize: 10,
-                    letterSpacing: .7,
+                    fontSize: 13,
+                    letterSpacing: .6,
                     fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 4),
+            pw.SizedBox(height: 3),
             pw.Text('Informe individual de asistencia',
                 style:
-                    pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+                    pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
           ],
         )),
       ]),
     ),
     footer: (context) => pw.Container(
-      margin: const pw.EdgeInsets.only(top: 8),
-      padding: const pw.EdgeInsets.only(top: 6),
+      margin: const pw.EdgeInsets.only(top: 6),
+      padding: const pw.EdgeInsets.only(top: 4),
       decoration: const pw.BoxDecoration(
           border: pw.Border(top: pw.BorderSide(color: _line))),
       alignment: pw.Alignment.centerRight,
       child: pw.Text('Página ${context.pageNumber} de ${context.pagesCount}',
-          style: const pw.TextStyle(fontSize: 9, color: _muted)),
+          style: const pw.TextStyle(fontSize: 8, color: _muted)),
     ),
     build: (context) => [
       pw.Container(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: const pw.BoxDecoration(
             color: _paper,
             border: pw.Border.fromBorderSide(pw.BorderSide(color: _line))),
@@ -98,7 +98,7 @@ Future<List<int>> buildAttendancePdf(
                   child: _field('Periodo',
                       attendancePeriod(report.period, report.periodConfirmed))),
             ]),
-            pw.SizedBox(height: 8),
+            pw.SizedBox(height: 6),
             pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Expanded(
                   flex: 2, child: _field('Cargo', employee.position ?? '-')),
@@ -116,7 +116,7 @@ Future<List<int>> buildAttendancePdf(
           ],
         ),
       ),
-      pw.SizedBox(height: 12),
+      pw.SizedBox(height: 9),
       pw.TableHelper.fromTextArray(
         headers: [
           'Fecha',
@@ -138,8 +138,9 @@ Future<List<int>> buildAttendancePdf(
         headerStyle: pw.TextStyle(
             color: PdfColors.white,
             fontWeight: pw.FontWeight.bold,
-            fontSize: 10),
-        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            fontSize: 8.5),
+        cellStyle: const pw.TextStyle(fontSize: 8),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         cellAlignment: pw.Alignment.center,
         oddRowDecoration: const pw.BoxDecoration(color: _paper),
         columnWidths: {
@@ -153,13 +154,13 @@ Future<List<int>> buildAttendancePdf(
       ),
       if (days.isEmpty)
         pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 12),
+            padding: const pw.EdgeInsets.symmetric(vertical: 8),
             child: pw.Text(
                 'No hay fechas con marcaciones activas en el periodo.',
                 style: const pw.TextStyle(color: _muted))),
-      pw.SizedBox(height: 13),
+      pw.SizedBox(height: 9),
       pw.Container(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: const pw.BoxDecoration(
             color: _paper,
             border: pw.Border(left: pw.BorderSide(color: _accent, width: 3))),
@@ -167,7 +168,7 @@ Future<List<int>> buildAttendancePdf(
           pw.Expanded(
               child: pw.Text('Totales del periodo',
                   style: pw.TextStyle(
-                      fontWeight: pw.FontWeight.bold, fontSize: 12))),
+                      fontWeight: pw.FontWeight.bold, fontSize: 10))),
           pw.Expanded(
               child: _field('Horas extra (min)',
                   _pdfMinutes(report.summary?.overtimeMinutes))),
@@ -177,7 +178,7 @@ Future<List<int>> buildAttendancePdf(
         ]),
       ),
       pw.Container(
-        padding: const pw.EdgeInsets.only(top: 52),
+        padding: const pw.EdgeInsets.only(top: 40),
         alignment: pw.Alignment.center,
         child: pw.Column(children: [
           pw.Container(width: 230, height: .75, color: _ink),
@@ -197,14 +198,14 @@ pw.Widget _field(String label, String value) => pw.Padding(
         children: [
           pw.Text(label.toUpperCase(),
               style: pw.TextStyle(
-                  fontSize: 8,
+                  fontSize: 7.5,
                   color: _muted,
-                  letterSpacing: .5,
+                  letterSpacing: .45,
                   fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 3),
+          pw.SizedBox(height: 2),
           pw.Text(_printable(value),
               style:
-                  pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
+                  pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
         ],
       ),
     );

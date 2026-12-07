@@ -13,6 +13,7 @@ import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 import '../models/attendance_presentation.dart';
 import '../models/attendance_pdf.dart';
 import '../widgets/attendance_common.dart';
+import '../widgets/compact_date_range_picker.dart';
 import '../widgets/marks_activation_dialog.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
@@ -39,6 +40,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   List<WorkShift> _shifts = const [];
   bool _loadingShifts = true;
   String? _shiftError;
+  final _periodAnchorKey = GlobalKey();
 
   @override
   void initState() {
@@ -116,16 +118,14 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   }
 
   Future<void> _pickRange() async {
-    final value = await showDateRangePicker(
-        context: context,
-        initialDateRange: DateTimeRange(start: _from, end: _to),
-        firstDate: DateTime(1901),
-        lastDate: DateTime(9998, 12, 31),
-        locale: const Locale('es', 'BO'),
-        helpText: 'Periodo de consulta',
-        cancelText: 'Cancelar',
-        confirmText: 'Aplicar',
-        saveText: 'Aplicar');
+    final value = await showCompactDateRangePicker(
+      context: context,
+      anchorKey: _periodAnchorKey,
+      initialStart: _from,
+      initialEnd: _to,
+      firstDate: DateTime(1901),
+      lastDate: DateTime(9998, 12, 31),
+    );
     if (!mounted || value == null) return;
     setState(() {
       _from = value.start;
@@ -153,56 +153,46 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 6,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 36),
+              textStyle: actionText,
+            ),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(Routes.attendance);
+              }
+            },
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text('Volver a funcionarios'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              const OfficialLogo(compact: true, width: 34),
-              const SizedBox(width: 8),
-              Flexible(
-                  child: Text('REPORTE DE ASISTENCIA',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: UiColors.textPrimary))),
-            ]),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                textStyle: actionText,
+            const OfficialLogo(compact: true, width: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Reporte de asistencia',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: UiColors.textPrimary,
+                  height: 1.2,
+                ),
               ),
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(Routes.attendance);
-                }
-              },
-              icon: const Icon(Icons.arrow_back, size: 18),
-              label: const Text('Volver a funcionarios'),
             ),
           ],
         ),
         if (employee != null) ...[
-          const SizedBox(height: 12),
-          _ReportCard(
-            title: 'Funcionario',
-            icon: Icons.badge_outlined,
-            children: [
-              Text(employee.name,
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              _ReportFields(fields: [
-                ('CI', employee.document ?? '—'),
-                ('Cargo', employee.position ?? '—'),
-                ('Unidad / área', employee.unit ?? '—'),
-              ]),
-            ],
-          ),
+          const SizedBox(height: 10),
+          _EmployeeInfoCard(employee: employee),
         ],
         const SizedBox(height: 12),
         _ReportCard(
@@ -245,14 +235,17 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                               }),
                     ),
                   ),
-                  OutlinedButton.icon(
+                  KeyedSubtree(
                     key: const ValueKey('attendance-date-range'),
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36), textStyle: actionText),
-                    onPressed: _loading ? null : _pickRange,
-                    icon: const Icon(Icons.date_range, size: 18),
-                    label: Text(
-                        '${dateFormat.format(_from)} – ${dateFormat.format(_to)}'),
+                    child: OutlinedButton.icon(
+                      key: _periodAnchorKey,
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36), textStyle: actionText),
+                      onPressed: _loading ? null : _pickRange,
+                      icon: const Icon(Icons.date_range, size: 18),
+                      label: Text(
+                          '${dateFormat.format(_from)} – ${dateFormat.format(_to)}'),
+                    ),
                   ),
                 ],
               );
@@ -366,6 +359,100 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   }
 }
 
+class _EmployeeInfoCard extends StatelessWidget {
+  const _EmployeeInfoCard({required this.employee});
+  final AttendanceEmployee employee;
+
+  static String _value(String? raw) =>
+      (raw == null || raw.trim().isEmpty) ? '—' : raw;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final nameStyle = theme.textTheme.titleMedium?.copyWith(
+      fontSize: 16, fontWeight: FontWeight.w800, color: UiColors.textPrimary);
+    final positionStyle = theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 13, fontWeight: FontWeight.w600, color: UiColors.textSecondary);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: UiColors.surface,
+        border: Border.all(color: UiColors.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(employee.name, style: nameStyle),
+          if (_value(employee.position) != '—') ...[
+            const SizedBox(height: 2),
+            Text(_value(employee.position), style: positionStyle),
+          ],
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, constraints) {
+            const gap = 8.0;
+            final stacked = constraints.maxWidth < 420;
+            final meta = [
+              _EmployeeMetaField(label: 'CI', value: _value(employee.document)),
+              _EmployeeMetaField(
+                  label: 'Unidad', value: _value(employee.unit)),
+              _EmployeeMetaField(
+                  label: 'Tipo de contrato',
+                  value: _value(employee.contract)),
+            ];
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < meta.length; i++) ...[
+                    if (i > 0) const SizedBox(height: gap),
+                    meta[i],
+                  ],
+                ],
+              );
+            }
+            final width = (constraints.maxWidth - gap * 2) / 3;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < meta.length; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  SizedBox(width: width, child: meta[i]),
+                ],
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmployeeMetaField extends StatelessWidget {
+  const _EmployeeMetaField({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 11, color: UiColors.textSecondary, height: 1.1)),
+        const SizedBox(height: 2),
+        Text(value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis),
+      ],
+    );
+  }
+}
+
 class _ReportCard extends StatelessWidget {
   const _ReportCard(
       {required this.title, required this.icon, required this.children});
@@ -397,46 +484,6 @@ class _ReportCard extends StatelessWidget {
           ...children,
         ]),
       );
-}
-
-class _ReportFields extends StatelessWidget {
-  const _ReportFields({required this.fields});
-  final List<(String, String)> fields;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      const spacing = 10.0;
-      final columns = constraints.maxWidth >= 560
-          ? 3
-          : constraints.maxWidth >= 300
-              ? 2
-              : 1;
-      final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
-      return Wrap(
-        spacing: spacing,
-        runSpacing: spacing,
-        children: [
-          for (final (label, value) in fields)
-            SizedBox(
-              width: width,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                            fontSize: 12, color: UiColors.textSecondary)),
-                    const SizedBox(height: 2),
-                    Text(value,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
-                  ]),
-            ),
-        ],
-      );
-    });
-  }
 }
 
 class _ReportSummary extends StatelessWidget {

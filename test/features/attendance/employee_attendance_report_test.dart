@@ -93,8 +93,8 @@ void main() {
 
     await tapVisible(
         tester, find.byKey(const ValueKey('attendance-date-range')));
-    expect(find.byType(DateRangePickerDialog), findsOneWidget);
     expect(find.text('Periodo de consulta'), findsOneWidget);
+    expect(find.text('Aplicar periodo'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
   });

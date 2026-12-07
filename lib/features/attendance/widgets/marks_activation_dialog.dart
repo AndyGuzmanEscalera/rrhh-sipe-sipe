@@ -35,36 +35,53 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
   final _form = GlobalKey<FormState>();
   final _reasonField = GlobalKey<FormFieldState<String>>();
   final _sheetNumber = TextEditingController();
+  final _exitReason = TextEditingController();
   String _reason = '';
   String? _error;
   bool _saving = false;
-  late bool _justifyExitSheet;
-  late DateTime _authFrom;
-  late DateTime _authTo;
-  bool _voidExitSheet = false;
+  String? _editingAuthId;
+  late TimeOfDay _exitTime;
+  late TimeOfDay _returnTime;
 
   @override
   void initState() {
     super.initState();
     final auth = widget.day.exitAuthorization;
-    _justifyExitSheet = auth?.isActive == true;
-    _authFrom = auth?.authorizedFrom ??
-        DateTime(widget.day.date.year, widget.day.date.month, widget.day.date.day,
-            9);
-    _authTo = auth?.authorizedTo ??
-        DateTime(widget.day.date.year, widget.day.date.month, widget.day.date.day,
-            17);
-    if (auth?.reason.isNotEmpty == true) {
-      _reason = auth!.reason;
-    }
+    _exitTime = TimeOfDay.fromDateTime(
+        auth?.authorizedFrom ?? DateTime(widget.day.date.year, widget.day.date.month,
+            widget.day.date.day, 9));
+    _returnTime = TimeOfDay.fromDateTime(
+        auth?.authorizedTo ?? DateTime(widget.day.date.year, widget.day.date.month,
+            widget.day.date.day, 17));
     _sheetNumber.text = auth?.sheetNumber ?? '';
   }
 
   @override
   void dispose() {
     _sheetNumber.dispose();
+    _exitReason.dispose();
     super.dispose();
   }
+
+  DateTime _dayAt(TimeOfDay time, {bool nextDay = false}) {
+    final base = widget.day.date;
+    final day =
+        nextDay ? base.add(const Duration(days: 1)) : base;
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  }
+
+  (DateTime, DateTime) _exitInterval() {
+    var from = _dayAt(_exitTime);
+    var to = _dayAt(_returnTime);
+    if (!to.isAfter(from)) {
+      to = _dayAt(_returnTime, nextDay: true);
+    }
+    return (from, to);
+  }
+
+  bool _justifiesMissing(String kind) => widget.day.exitAuthorizations.any(
+      (auth) =>
+          auth.isActive && auth.justifiedMissingEvents.contains(kind));
 
   bool _hasMark(String kind) => switch (kind) {
         'morning_entry' => widget.day.morningEntry != null,
@@ -74,29 +91,55 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
         _ => false,
       };
 
-  Future<void> _pickMoment(bool start) async {
-    final base = start ? _authFrom : _authTo;
-    final date = await showDatePicker(
+  Future<void> _pickTime(bool exit) async {
+    final picked = await showTimePicker(
       context: context,
-      initialDate: base,
-      firstDate: widget.day.date.subtract(const Duration(days: 1)),
-      lastDate: widget.day.date.add(const Duration(days: 1)),
-      locale: const Locale('es', 'BO'),
+      initialTime: exit ? _exitTime : _returnTime,
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(base),
-    );
-    if (time == null || !mounted) return;
-    final value = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (picked == null || !mounted) return;
     setState(() {
-      if (start) {
-        _authFrom = value;
+      if (exit) {
+        _exitTime = picked;
       } else {
-        _authTo = value;
+        _returnTime = picked;
       }
     });
+  }
+
+  void _startEditExit(ServerExitAuthorization auth) {
+    setState(() {
+      _editingAuthId = auth.id;
+      _exitTime = TimeOfDay.fromDateTime(auth.authorizedFrom);
+      _returnTime = TimeOfDay.fromDateTime(auth.authorizedTo);
+      _exitReason.text = auth.reason;
+      _sheetNumber.text = auth.sheetNumber ?? '';
+    });
+  }
+
+  void _clearExitForm() => setState(() {
+        _editingAuthId = null;
+        _exitReason.clear();
+        _sheetNumber.clear();
+        _exitTime = const TimeOfDay(hour: 9, minute: 0);
+        _returnTime = const TimeOfDay(hour: 17, minute: 0);
+      });
+
+  Future<void> _voidExit(String authorizationId) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await sl<AttendanceRepository>()
+        .voidExitAuthorizationById(widget.employeeId, authorizationId);
+    if (!mounted) return;
+    result.when(
+      ok: (_) => Navigator.pop(context, true),
+      err: (failure) => setState(() {
+        _error = failure.message;
+        _saving = false;
+      }),
+    );
   }
 
   bool _isActive(String recordId) {
@@ -167,35 +210,37 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
         return;
       }
     }
-    if (_voidExitSheet) {
-      final voidResult =
-          await repository.voidExitAuthorization(widget.employeeId, dayKey);
-      if (!mounted) return;
-      return voidResult.when(
-        ok: (_) => Navigator.pop(context, true),
-        err: (failure) => setState(() {
-          _error = failure.message;
+    final wantsExitSave =
+        _editingAuthId != null || _exitReason.text.trim().isNotEmpty;
+    if (wantsExitSave) {
+      if (_exitReason.text.trim().isEmpty) {
+        setState(() {
+          _error = 'Ingrese el motivo de la hoja de salida.';
           _saving = false;
-        }),
-      );
-    }
-    if (_justifyExitSheet) {
+        });
+        return;
+      }
+      final (from, to) = _exitInterval();
       final exitResult = await repository.saveExitAuthorization(
         widget.employeeId,
         dayKey,
-        authorizedFrom: _authFrom,
-        authorizedTo: _authTo,
-        reason: _reason.trim(),
+        authorizedFrom: from,
+        authorizedTo: to,
+        reason: _exitReason.text.trim(),
         sheetNumber: _sheetNumber.text,
+        authorizationId: _editingAuthId,
       );
       if (!mounted) return;
-      return exitResult.when(
-        ok: (_) => Navigator.pop(context, true),
-        err: (failure) => setState(() {
-          _error = failure.message;
-          _saving = false;
-        }),
-      );
+      final exitOk = exitResult.when(ok: (_) => true, err: (_) => false);
+      if (!exitOk) {
+        return exitResult.when(
+          ok: (_) {},
+          err: (failure) => setState(() {
+            _error = failure.message;
+            _saving = false;
+          }),
+        );
+      }
     }
     if (!mounted) return;
     Navigator.pop(context, true);
@@ -273,62 +318,132 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                         if (labels.containsKey(kind) && !_hasMark(kind))
                           _MissingMarkRow(
                             label: labels[kind]!,
-                            justified: day.exitAuthorization?.isActive == true &&
-                                (day.exitAuthorization?.justifiedMissingEvents
-                                        .contains(kind) ??
-                                    false),
+                            justified: _justifiesMissing(kind),
                           ),
                       const SizedBox(height: 10),
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        value: _justifyExitSheet,
-                        activeColor: UiColors.primary,
-                        onChanged: _saving
-                            ? null
-                            : (value) => setState(() {
-                                  _justifyExitSheet = value;
-                                  _voidExitSheet = false;
-                                }),
-                        title: const Text('Justificar por hoja de salida',
-                            style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w700)),
-                      ),
-                      if (_justifyExitSheet) ...[
-                        Row(children: [
-                          Expanded(
-                              child: _DateTimeField(
-                                  label: 'Desde',
-                                  value: _authFrom,
-                                  onTap: _saving ? null : () => _pickMoment(true))),
-                          const SizedBox(width: 8),
-                          Expanded(
-                              child: _DateTimeField(
-                                  label: 'Hasta',
-                                  value: _authTo,
-                                  onTap: _saving ? null : () => _pickMoment(false))),
-                        ]),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _sheetNumber,
-                          decoration: const InputDecoration(
-                            labelText: 'N.º de hoja de salida (opcional)',
-                            border: OutlineInputBorder(),
-                            isDense: true,
+                      Text('Hojas de salida autorizadas',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700, fontSize: 13)),
+                      const SizedBox(height: 6),
+                      Text(
+                          'Asistencia del ${fullDate.format(day.date)}',
+                          style: const TextStyle(
+                              fontSize: 12, color: UiColors.textSecondary)),
+                      const SizedBox(height: 8),
+                      for (final auth in day.exitAuthorizations
+                          .where((item) => item.isActive))
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: UiColors.border),
+                            borderRadius: BorderRadius.circular(10),
+                            color: UiColors.primarySoft.withOpacity(.35),
                           ),
-                          maxLength: 100,
-                          enabled: !_saving,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                  '${DateFormat('HH:mm').format(auth.authorizedFrom)} - ${DateFormat('HH:mm').format(auth.authorizedTo)}',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              Text(auth.reason,
+                                  style: const TextStyle(fontSize: 12)),
+                              if (auth.sheetNumber?.isNotEmpty == true)
+                                Text('N. ${auth.sheetNumber}',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: UiColors.textSecondary)),
+                              const SizedBox(height: 6),
+                              Row(children: [
+                                TextButton.icon(
+                                  onPressed: _saving
+                                      ? null
+                                      : () => _startEditExit(auth),
+                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  label: const Text('Editar'),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _saving
+                                      ? null
+                                      : () => _voidExit(auth.id),
+                                  icon: const Icon(Icons.cancel_outlined,
+                                      size: 16),
+                                  label: const Text('Anular'),
+                                ),
+                              ]),
+                            ],
+                          ),
                         ),
-                      ] else if (day.exitAuthorization?.isActive == true) ...[
-                        TextButton.icon(
-                          onPressed: _saving
-                              ? null
-                              : () => setState(() => _voidExitSheet = true),
-                          icon: const Icon(Icons.cancel_outlined, size: 18),
-                          label: Text(_voidExitSheet
-                              ? 'Se anulará al guardar'
-                              : 'Anular justificación activa'),
+                      Text(
+                          _editingAuthId == null
+                              ? 'Agregar hoja de salida'
+                              : 'Editar hoja de salida',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(
+                            child: _TimeField(
+                                label: 'Hora de salida',
+                                value: _exitTime,
+                                onTap: _saving ? null : () => _pickTime(true))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: _TimeField(
+                                label: 'Hora de retorno',
+                                value: _returnTime,
+                                onTap:
+                                    _saving ? null : () => _pickTime(false))),
+                      ]),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _exitReason,
+                        decoration: const InputDecoration(
+                          labelText: 'Motivo de la hoja de salida',
+                          border: OutlineInputBorder(),
+                          isDense: true,
                         ),
-                      ],
+                        maxLength: 500,
+                        enabled: !_saving,
+                        validator: (value) {
+                          if (_editingAuthId == null &&
+                              (value == null || value.trim().isEmpty)) {
+                            return null;
+                          }
+                          if (_editingAuthId != null &&
+                              (value == null || value.trim().isEmpty)) {
+                            return 'Ingrese el motivo.';
+                          }
+                          if (value != null &&
+                              value.trim().isNotEmpty &&
+                              value.trim().length < 2) {
+                            return 'Ingrese el motivo.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _sheetNumber,
+                        decoration: const InputDecoration(
+                          labelText: 'N. de hoja de salida (opcional)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        maxLength: 100,
+                        enabled: !_saving,
+                      ),
+                      if (_editingAuthId != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: _saving ? null : _clearExitForm,
+                            child: const Text('Cancelar edicion'),
+                          ),
+                        ),
                       const SizedBox(height: 8),
                       if (day.records.isEmpty)
                         const Text('No hay marcaciones para este día.'),
@@ -373,9 +488,7 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                         maxLength: 300,
                         onChanged: (value) => _reason = value,
                         validator: (value) {
-                          final needsReason = _justifyExitSheet ||
-                              _voidExitSheet ||
-                              _decisions.isNotEmpty;
+                          final needsReason = _decisions.isNotEmpty;
                           if (!needsReason) return null;
                           if (value == null || value.trim().isEmpty) {
                             return 'Ingrese un motivo.';
@@ -478,11 +591,11 @@ class _MissingMarkRow extends StatelessWidget {
       );
 }
 
-class _DateTimeField extends StatelessWidget {
-  const _DateTimeField(
+class _TimeField extends StatelessWidget {
+  const _TimeField(
       {required this.label, required this.value, required this.onTap});
   final String label;
-  final DateTime value;
+  final TimeOfDay value;
   final VoidCallback? onTap;
 
   @override
@@ -497,7 +610,7 @@ class _DateTimeField extends StatelessWidget {
             enabled: onTap != null,
           ),
           child: Text(
-            DateFormat('dd/MM/yyyy HH:mm').format(value),
+            value.format(context),
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),

@@ -18,10 +18,16 @@ const attendanceMonths = [
   'Diciembre'
 ];
 
-String attendanceExitSheetObservation(ServerAttendanceDay day) =>
-    day.justificationObservation?.trim().isNotEmpty == true
-        ? day.justificationObservation!.trim()
-        : '—';
+String attendanceExitSheetObservation(ServerAttendanceDay day) {
+  final parts = day.exitAuthorizations
+      .where((auth) => auth.isActive)
+      .map((auth) => auth.observation.trim())
+      .where((text) => text.isNotEmpty);
+  if (parts.isNotEmpty) return parts.join(' | ');
+  final legacy = day.justificationObservation?.trim();
+  if (legacy != null && legacy.isNotEmpty) return legacy;
+  return '-';
+}
 
 String attendanceObservations(ServerAttendanceDay day) {
   final exitSheet = day.justificationObservation?.trim();

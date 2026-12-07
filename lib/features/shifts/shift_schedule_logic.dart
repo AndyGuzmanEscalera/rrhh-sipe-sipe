@@ -55,6 +55,7 @@ List<ResolvedShiftBlock>? resolveShiftBlocks({
   required List<String> entries,
   required List<String> exits,
   required List<int> tolerances,
+  List<bool>? exitEndsNextDay,
 }) {
   final count = kind == ShiftScheduleKind.continuous ? 1 : 2;
   final resolved = <ResolvedShiftBlock>[];
@@ -64,7 +65,9 @@ List<ResolvedShiftBlock>? resolveShiftBlocks({
     if (entry.isEmpty || exit.isEmpty) return null;
     final startsNext =
         i == 0 ? false : _startsNextDay(resolved[i - 1], entry);
-    final endsNext = _endsNextDay(startsNext, entry, exit);
+    final autoEndsNext = _endsNextDay(startsNext, entry, exit);
+    final endsNext =
+        exitEndsNextDay != null && i < exitEndsNextDay.length ? exitEndsNextDay[i] : autoEndsNext;
     if (compareShiftSlots(startsNext, entry, endsNext, exit) >= 0) {
       return null;
     }

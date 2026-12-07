@@ -12,6 +12,7 @@ import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 
 import '../models/attendance_presentation.dart';
 import '../models/attendance_pdf.dart';
+import '../models/institutional_period.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/compact_date_range_picker.dart';
 import '../widgets/marks_activation_dialog.dart';
@@ -40,6 +41,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   List<WorkShift> _shifts = const [];
   bool _loadingShifts = true;
   String? _shiftError;
+  List<SpecialSchedule> _institutionalSchedules = const [];
   final _periodAnchorKey = GlobalKey();
 
   @override
@@ -105,15 +107,23 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     });
     final repository = sl<AttendanceRepository>();
     final format = DateFormat('yyyy-MM-dd');
+    final fromKey = format.format(_from);
+    final toKey = format.format(_to);
     final response = await repository.reportRange(
-        widget.employeeId, format.format(_from), format.format(_to),
+        widget.employeeId, fromKey, toKey,
         evaluation: {'shift_id': shift.id});
+    final institutional = await repository.specialSchedules(
+        from: fromKey, to: toKey, active: true);
     if (!mounted) return;
     setState(() {
       _loading = false;
       response.when(
           ok: (value) => _report = value,
           err: (failure) => _error = failure.message);
+      institutional.when(
+        ok: (value) => _institutionalSchedules = value,
+        err: (_) => _institutionalSchedules = const [],
+      );
     });
   }
 
@@ -294,7 +304,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       ? null
                       : () async {
                           try {
-                            await downloadAttendancePdf(report, shift);
+                            await downloadAttendancePdf(report, shift,
+                                institutionalSchedules:
+                                    _institutionalSchedules);
                           } catch (_) {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context)
@@ -328,6 +340,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           _ReportSummary(summary: report.summary),
+          const SizedBox(height: 12),
+          _InstitutionalPeriodCard(
+            rows: institutionalPeriodRows(
+              schedules: _institutionalSchedules,
+              days: allDays,
+            ),
+          ),
           const SizedBox(height: 12),
           _ReportCard(
             title: 'Detalle diario',
@@ -448,6 +467,55 @@ class _EmployeeMetaField extends StatelessWidget {
                 fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
             maxLines: 2,
             overflow: TextOverflow.ellipsis),
+      ],
+    );
+  }
+}
+
+class _InstitutionalPeriodCard extends StatelessWidget {
+  const _InstitutionalPeriodCard({required this.rows});
+  final List<InstitutionalPeriodRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+  final theme = Theme.of(context);
+    return _ReportCard(
+      title: 'Calendario institucional del periodo',
+      icon: Icons.event_note_outlined,
+      children: [
+        for (final row in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    attendanceDate(row.date),
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 12, color: UiColors.textPrimary),
+                      children: [
+                        TextSpan(
+                          text: '${row.kind}: ',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(text: row.detail),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }

@@ -176,10 +176,12 @@ class AttendanceApi {
     required String authorizedTo,
     required String reason,
     String? sheetNumber,
+    String? authorizationId,
   }) =>
       _api.put(
         '/rrhh/attendance/employees/$employeeId/days/$day/exit-authorization',
         data: {
+          if (authorizationId != null) 'id': authorizationId,
           'authorized_from': authorizedFrom,
           'authorized_to': authorizedTo,
           'reason': reason,
@@ -193,6 +195,13 @@ class AttendanceApi {
       _api.delete(
         '/rrhh/attendance/employees/$employeeId/days/$day/exit-authorization',
         operation: 'attendance.exitAuthorization.void',
+      );
+
+  Future<void> voidExitAuthorizationById(
+          String employeeId, String authorizationId) =>
+      _api.delete(
+        '/rrhh/attendance/employees/$employeeId/exit-authorization/$authorizationId',
+        operation: 'attendance.exitAuthorization.voidOne',
       );
 
   Future<Map<String, dynamic>> setRecordActivation(

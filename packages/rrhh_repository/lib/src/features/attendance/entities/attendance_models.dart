@@ -239,6 +239,23 @@ class ServerAttendanceIncident {
   final ServerAttendanceSuggestion? suggestion;
 }
 
+class ServerDaySpecialSchedule {
+  ServerDaySpecialSchedule.fromJson(AttendanceJson j)
+      : reason = j['reason'] as String,
+        shiftType = j['shift_type'] as String,
+        entryTime = j['entry_time'] as String,
+        exitTime = j['exit_time'] as String,
+        secondEntryTime = j['second_entry_time'] as String?,
+        secondExitTime = j['second_exit_time'] as String?;
+  final String reason, shiftType, entryTime, exitTime;
+  final String? secondEntryTime, secondExitTime;
+
+  String get scheduleLabel {
+    if (shiftType != 'split') return '$entryTime - $exitTime';
+    return '$entryTime - $exitTime / $secondEntryTime - $secondExitTime';
+  }
+}
+
 class ServerAttendanceDay {
   ServerAttendanceDay.fromJson(AttendanceJson j)
       : date = DateTime.parse(j['date'] as String),
@@ -246,6 +263,11 @@ class ServerAttendanceDay {
         shift = j['schedule'] == null
             ? null
             : (j['schedule'] as Map)['name'] as String?,
+        nonWorking = (j['schedule'] as Map?)?['shift_id'] == 'nonworking',
+        specialSchedule = j['special_schedule'] == null
+            ? null
+            : ServerDaySpecialSchedule.fromJson(
+                Map<String, dynamic>.from(j['special_schedule'] as Map)),
         expectedTimes = List.unmodifiable(j['schedule'] == null
             ? <DateTime>[]
             : _rows((j['schedule'] as Map)['events'])
@@ -282,11 +304,21 @@ class ServerAttendanceDay {
         suggestions = List.unmodifiable(
             _rows(j['suggestions']).map(ServerAttendanceSuggestion.fromJson)),
         pending = List.unmodifiable(_strings(j['pending_configuration'])),
-        exitAuthorization = j['exit_authorization'] == null
-            ? null
-            : ServerExitAuthorization.fromJson(
-                Map<String, dynamic>.from(j['exit_authorization'] as Map)),
+        exitAuthorizations = _exitAuthorizations(j),
         justificationObservation = j['justification_observation'] as String?;
+
+  static List<ServerExitAuthorization> _exitAuthorizations(AttendanceJson j) {
+    final rows = _rows(j['exit_authorizations']);
+    if (rows.isNotEmpty) {
+      return List.unmodifiable(
+          rows.map((row) => ServerExitAuthorization.fromJson(row)).toList());
+    }
+    if (j['exit_authorization'] == null) return const [];
+    return [
+      ServerExitAuthorization.fromJson(
+          Map<String, dynamic>.from(j['exit_authorization'] as Map))
+    ];
+  }
   static List<num> _entryTolerances(AttendanceJson json) {
     final schedule = json['schedule'] as Map?;
     final parameters = json['parameters_snapshot'] as Map?;
@@ -301,6 +333,8 @@ class ServerAttendanceDay {
   final DateTime date;
   final String status;
   final String? shift;
+  final bool nonWorking;
+  final ServerDaySpecialSchedule? specialSchedule;
   final List<DateTime> expectedTimes;
   final List<num> entryTolerances;
   final bool crossDay;
@@ -321,8 +355,11 @@ class ServerAttendanceDay {
   final List<ServerAttendanceIncident> incidents;
   final List<ServerAttendanceSuggestion> suggestions;
   final List<String> pending;
-  final ServerExitAuthorization? exitAuthorization;
+  final List<ServerExitAuthorization> exitAuthorizations;
   final String? justificationObservation;
+
+  ServerExitAuthorization? get exitAuthorization =>
+      exitAuthorizations.isEmpty ? null : exitAuthorizations.last;
 }
 
 class ServerAttendanceCalendarDay {

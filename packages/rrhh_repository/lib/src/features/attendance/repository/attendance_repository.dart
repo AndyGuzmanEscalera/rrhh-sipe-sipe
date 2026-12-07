@@ -178,6 +178,7 @@ class AttendanceRepository {
     required DateTime authorizedTo,
     required String reason,
     String? sheetNumber,
+    String? authorizationId,
   }) =>
       _read('saveExitAuthorization', () async {
         await _api.saveExitAuthorization(
@@ -187,6 +188,7 @@ class AttendanceRepository {
           authorizedTo: _moment(authorizedTo),
           reason: reason,
           sheetNumber: sheetNumber,
+          authorizationId: authorizationId,
         );
       });
 
@@ -194,6 +196,12 @@ class AttendanceRepository {
           String employeeId, String day) =>
       _read('voidExitAuthorization', () async {
         await _api.voidExitAuthorization(employeeId, day);
+      });
+
+  Future<Result<void, Failure>> voidExitAuthorizationById(
+          String employeeId, String authorizationId) =>
+      _read('voidExitAuthorizationById', () async {
+        await _api.voidExitAuthorizationById(employeeId, authorizationId);
       });
 
   Future<Result<void, Failure>> setRecordActivation(

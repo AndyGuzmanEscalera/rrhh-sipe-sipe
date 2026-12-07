@@ -7,6 +7,7 @@ import 'package:rrhh_repository/rrhh_repository.dart';
 import '../../../core/app/app_identity.dart';
 import '../../../core/platform/file_download_service.dart';
 import 'attendance_presentation.dart';
+import 'institutional_period.dart';
 
 const _ink = PdfColor.fromInt(0xFF172B3B);
 const _accent = PdfColor.fromInt(0xFF17635C);
@@ -14,18 +15,38 @@ const _muted = PdfColor.fromInt(0xFF4C6270);
 const _line = PdfColor.fromInt(0xFFD8E2E6);
 const _paper = PdfColor.fromInt(0xFFF3F7F8);
 
+String attendancePdfFilename(AttendanceReport report) {
+  final name = report.employee.name
+      .trim()
+      .toUpperCase()
+      .replaceAll(RegExp(r'\s+'), '_')
+      .replaceAll(RegExp(r'[^A-Z0-9_\-]'), '');
+  final period = report.period;
+  if (period == null) return 'ASISTENCIA_$name.pdf';
+  final end = period.endExclusive.subtract(const Duration(days: 1));
+  final fmt = DateFormat('dd-MM-yyyy');
+  return 'ASISTENCIA_${name}_${fmt.format(period.start)}_AL_${fmt.format(end)}.pdf';
+}
+
 Future<void> downloadAttendancePdf(
-    AttendanceReport report, WorkShift shift) async {
-  final bytes = await buildAttendancePdf(report, shift);
+  AttendanceReport report,
+  WorkShift shift, {
+  List<SpecialSchedule> institutionalSchedules = const [],
+}) async {
+  final bytes = await buildAttendancePdf(report, shift,
+      institutionalSchedules: institutionalSchedules);
   await const PlatformFileDownloadService().downloadBytes(
-    filename: 'informe-asistencia.pdf',
+    filename: attendancePdfFilename(report),
     bytes: bytes,
     mimeType: 'application/pdf',
   );
 }
 
 Future<List<int>> buildAttendancePdf(
-    AttendanceReport report, WorkShift shift) async {
+  AttendanceReport report,
+  WorkShift shift, {
+  List<SpecialSchedule> institutionalSchedules = const [],
+}) async {
   final employee = report.employee;
   final asset = await rootBundle.load('assets/branding/sipe_sipe_crest.png');
   final crest = pw.MemoryImage(
@@ -34,14 +55,16 @@ Future<List<int>> buildAttendancePdf(
     final excluded = day.excludedRecordIds.toSet();
     final hasActiveMarks =
         day.records.any((mark) => !excluded.contains(mark.recordId));
-    final hasExitAuthorization = day.exitAuthorization?.isActive == true ||
+    final hasExitAuthorization =
+        day.exitAuthorizations.any((auth) => auth.isActive) ||
         (day.justificationObservation?.trim().isNotEmpty ?? false);
     return hasActiveMarks || hasExitAuthorization;
   }).toList()
     ..sort((a, b) => a.date.compareTo(b.date));
-  // Un día con horario institucional partido también necesita sus cuatro horas.
   final split = shift.blocks.length == 2 ||
       days.any((day) => day.expectedTimes.length > 2);
+  final institutionalRows = institutionalPeriodRows(
+      schedules: institutionalSchedules, days: report.days);
   final document = pw.Document(title: 'Informe individual de asistencia');
 
   document.addPage(pw.MultiPage(
@@ -82,7 +105,7 @@ Future<List<int>> buildAttendancePdf(
       decoration: const pw.BoxDecoration(
           border: pw.Border(top: pw.BorderSide(color: _line))),
       alignment: pw.Alignment.centerRight,
-      child: pw.Text('Página ${context.pageNumber} de ${context.pagesCount}',
+      child: pw.Text('Pagina ${context.pageNumber} de ${context.pagesCount}',
           style: const pw.TextStyle(fontSize: 8, color: _muted)),
     ),
     build: (context) => [
@@ -120,6 +143,32 @@ Future<List<int>> buildAttendancePdf(
           ],
         ),
       ),
+      if (institutionalRows.isNotEmpty) ...[
+        pw.SizedBox(height: 9),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: const pw.BoxDecoration(
+              color: _paper,
+              border: pw.Border.fromBorderSide(pw.BorderSide(color: _line))),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('Calendario institucional del periodo',
+                  style: pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold, fontSize: 9)),
+              pw.SizedBox(height: 5),
+              for (final row in institutionalRows)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 2),
+                  child: pw.Text(
+                    '${attendanceDate(row.date)}  ${_printable(row.kind)}: ${_printable(row.detail)}',
+                    style: const pw.TextStyle(fontSize: 7.8),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
       pw.SizedBox(height: 9),
       pw.TableHelper.fromTextArray(
         headers: [
@@ -130,7 +179,7 @@ Future<List<int>> buildAttendancePdf(
           'Horas extra (min)',
           'Atraso (min)',
           'Estado',
-          'Observación',
+          'Observacion',
         ],
         data: days.map((day) => _attendanceRow(day, split)).toList(),
         border: const pw.TableBorder(
@@ -231,7 +280,7 @@ List<String> _attendanceRow(ServerAttendanceDay day, bool split) {
     _pdfMinutes(day.overtimeMinutes),
     _pdfMinutes(day.lateMinutes),
     attendanceStatusLabel(day.status),
-    attendanceExitSheetObservation(day),
+    _asciiObservation(attendanceExitSheetObservation(day)),
   ];
 }
 
@@ -246,4 +295,8 @@ String _markTime(DateTime? stamp, DateTime day) {
 String _pdfMinutes(double? value) => _printable(attendanceMinutes(value));
 
 String _printable(String value) =>
-    value.replaceAll('—', '-').replaceAll('–', '-');
+    value.replaceAll('\u2014', '-').replaceAll('\u2013', '-');
+
+String _asciiObservation(String value) => _printable(value)
+    .replaceAll('\u00B7', '-')
+    .replaceAll('\u2014', '-');

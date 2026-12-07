@@ -203,6 +203,14 @@ class _ShiftFormState extends State<_ShiftForm> {
   late ShiftScheduleKind _kind = widget.shift?.blocks.length == 2
       ? ShiftScheduleKind.split
       : ShiftScheduleKind.continuous;
+  late final List<bool> _exitEndsNextDay = List.generate(
+    2,
+    (i) => _block(i)?.endsNextDay ?? false,
+  );
+  late final List<bool> _exitEndsNextDayManual = List.generate(
+    2,
+    (i) => _block(i) != null,
+  );
   bool _saving = false;
   String? _error;
 
@@ -219,7 +227,32 @@ class _ShiftFormState extends State<_ShiftForm> {
     }
   }
 
-  void _refreshPreview() => setState(() {});
+  void _refreshPreview() {
+    final count = _kind == ShiftScheduleKind.continuous ? 1 : 2;
+    final tolerances = <int>[];
+    for (var i = 0; i < count; i++) {
+      final value = int.tryParse(_tolerances[i].text.trim());
+      if (value == null) {
+        setState(() {});
+        return;
+      }
+      tolerances.add(value);
+    }
+    final auto = resolveShiftBlocks(
+      kind: _kind,
+      entries: _entries.map((c) => c.text).toList(),
+      exits: _exits.map((c) => c.text).toList(),
+      tolerances: tolerances,
+    );
+    if (auto != null) {
+      for (var i = 0; i < count; i++) {
+        if (!_exitEndsNextDayManual[i]) {
+          _exitEndsNextDay[i] = auto[i].endsNextDay;
+        }
+      }
+    }
+    setState(() {});
+  }
 
   List<ResolvedShiftBlock>? _resolved() {
     final count = _kind == ShiftScheduleKind.continuous ? 1 : 2;
@@ -234,6 +267,7 @@ class _ShiftFormState extends State<_ShiftForm> {
       entries: _entries.map((c) => c.text).toList(),
       exits: _exits.map((c) => c.text).toList(),
       tolerances: tolerances,
+      exitEndsNextDay: _exitEndsNextDay,
     );
   }
 
@@ -328,8 +362,10 @@ class _ShiftFormState extends State<_ShiftForm> {
                         description:
                             'Un solo bloque de ingreso y salida, incluso si cruza la medianoche.',
                         selected: _kind == ShiftScheduleKind.continuous,
-                        onTap: () => setState(
-                            () => _kind = ShiftScheduleKind.continuous),
+                        onTap: () => setState(() {
+                          _kind = ShiftScheduleKind.continuous;
+                          _exitEndsNextDayManual[1] = false;
+                        }),
                       )),
                       const SizedBox(width: 10),
                       Expanded(
@@ -353,6 +389,11 @@ class _ShiftFormState extends State<_ShiftForm> {
                         entryController: _entries[i],
                         exitController: _exits[i],
                         toleranceController: _tolerances[i],
+                        exitEndsNextDay: _exitEndsNextDay[i],
+                        onExitEndsNextDayChanged: (value) => setState(() {
+                          _exitEndsNextDay[i] = value;
+                          _exitEndsNextDayManual[i] = true;
+                        }),
                       ),
                     ],
                     if (preview != null) ...[
@@ -474,10 +515,14 @@ class _ShiftBlockCard extends StatelessWidget {
     required this.entryController,
     required this.exitController,
     required this.toleranceController,
+    required this.exitEndsNextDay,
+    required this.onExitEndsNextDayChanged,
   });
 
   final String title;
   final TextEditingController entryController, exitController, toleranceController;
+  final bool exitEndsNextDay;
+  final ValueChanged<bool> onExitEndsNextDayChanged;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -511,6 +556,27 @@ class _ShiftBlockCard extends StatelessWidget {
                       validator: (value) =>
                           value!.isEmpty ? 'Seleccione la hora.' : null)),
             ]),
+            const SizedBox(height: 8),
+            Text('La salida corresponde a',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: UiColors.textSecondary)),
+            const SizedBox(height: 4),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Mismo día')),
+                ButtonSegment(value: true, label: Text('Día siguiente')),
+              ],
+              selected: {exitEndsNextDay},
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                textStyle: const WidgetStatePropertyAll(
+                    TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+              onSelectionChanged: (value) =>
+                  onExitEndsNextDayChanged(value.first),
+            ),
             const SizedBox(height: 10),
             TextFormField(
               controller: toleranceController,

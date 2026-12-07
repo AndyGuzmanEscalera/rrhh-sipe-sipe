@@ -22,9 +22,8 @@
   }
   for (const build of _flutter.buildConfig.builds) {
     if (build.mainJsPath) {
-      const main = new URL(build.mainJsPath, document.baseURI);
-      main.searchParams.set('rrhh_build', buildId);
-      build.mainJsPath = main.href;
+      const separator = build.mainJsPath.includes('?') ? '&' : '?';
+      build.mainJsPath += separator + 'rrhh_build=' + encodeURIComponent(buildId);
     }
   }
   await _flutter.loader.load();

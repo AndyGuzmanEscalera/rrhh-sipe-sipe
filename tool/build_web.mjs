@@ -23,14 +23,20 @@ if (args.length > 1 || apiUrl.protocol !== 'https:' || apiUrl.username ||
     apiUrl.password || apiUrl.search || apiUrl.hash || /[^a-zA-Z0-9.:/_-]/.test(api)) {
   throw new Error('Usa node tool/build_web.mjs [URL HTTPS de la API].');
 }
-const build = spawnSync('flutter', [
+const flutterArgs = [
   'build', 'web', '--release', '--base-href=/', '--pwa-strategy=none',
   `--dart-define=API_BASE_URL=${api}`,
   `--dart-define=RRHH_VERSION=${version}`,
   `--dart-define=RRHH_COMMIT=${commit.slice(0, 8)}`,
   `--dart-define=RRHH_BUILD_DATE=${date}`,
   `--dart-define=RRHH_BUILD_ID=${buildId}`,
-], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+];
+const options = { cwd: root, stdio: 'inherit' };
+// Flutter is a batch file on Windows. The arguments above use only fixed or
+// validated URL, version, timestamp and hexadecimal tokens.
+const build = process.platform === 'win32'
+  ? spawnSync(`flutter ${flutterArgs.join(' ')}`, { ...options, shell: true })
+  : spawnSync('flutter', flutterArgs, options);
 if (build.error) throw build.error;
 if (build.status !== 0) process.exit(build.status ?? 1);
 

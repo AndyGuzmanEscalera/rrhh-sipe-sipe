@@ -21,8 +21,7 @@ class EmployeesBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<AppSessionCubit>().state.userSession;
-    final canManage = hasPermission(session, Permissions.employeesManage) ||
-        hasPermission(session, Permissions.attendanceManage);
+    final canManage = hasPermission(session, Permissions.employeesManage);
     final cubit = context.read<EmployeesCubit>();
 
     return Padding(

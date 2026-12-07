@@ -21,8 +21,10 @@ class AttendancePage extends StatelessWidget {
           : EmployeeAttendanceReport(
               key: ValueKey(employeeId),
               employeeId: employeeId!,
-              shiftId: GoRouterState.of(context).uri.queryParameters['shift_id']));
+              shiftId:
+                  GoRouterState.of(context).uri.queryParameters['shift_id']));
 }
+
 /// Listado compacto que usa únicamente el catálogo paginado de Correspondencia.
 class AttendanceEmployeeList extends StatefulWidget {
   const AttendanceEmployeeList({super.key});
@@ -37,10 +39,8 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   final List<EmployeeAdmin> _employees = [];
   String _query = '';
   String? _contractType;
-  String? _shift;
   String? _unit;
   bool? _active;
-  List<WorkShift> _shifts = const [];
   String? _error;
   int _request = 0;
   int _page = 1;
@@ -52,10 +52,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final query = GoRouter.maybeOf(context) == null
-          ? const <String, String>{}
-          : GoRouterState.of(context).uri.queryParameters;
-      _shift = query['shift_id'];
       _load();
     });
   }
@@ -67,8 +63,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       _error = null;
     });
     final loaded = <EmployeeAdmin>[if (!reloadEmployees) ..._employees];
-    final attendance = sl<AttendanceRepository>();
-    final shiftsRequest = attendance.workShifts();
     String? error;
     var totalPages = 1;
     if (reloadEmployees) {
@@ -90,16 +84,11 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         );
       }
     }
-    final shifts = await shiftsRequest;
-    if (error == null) {
-      shifts.when(ok: (_) {}, err: (failure) => error = failure.message);
-    }
     if (!mounted || request != _request) return;
     setState(() {
       _loading = false;
       _error = error;
       if (error == null) {
-        _shifts = shifts.valueOrNull()!;
         _employees
           ..clear()
           ..addAll(loaded);
@@ -188,29 +177,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
               }),
             )),
         SizedBox(
-            width: 230,
-            child: DropdownButtonFormField<String?>(
-              isExpanded: true,
-              value: _shift,
-              decoration: const InputDecoration(labelText: 'Turno para evaluar'),
-              items: [
-                const DropdownMenuItem<String>(value: null, child: Text('Seleccione un turno')),
-                for (final shift in _shifts)
-                  DropdownMenuItem(
-                      value: shift.id,
-                      child: Text(shift.active
-                          ? shift.name
-                          : '${shift.name} (inactivo)')),
-
-              ],
-              onChanged: _loading
-                  ? null
-                  : (value) => setState(() {
-                        _shift = value;
-                        _page = 1;
-                      }),
-            )),
-        SizedBox(
             width: 310,
             child: DropdownButtonFormField<String>(
               isExpanded: true,
@@ -274,13 +240,7 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         for (final employee in visible) ...[
           _AttendanceEmployeeRow(
             employee: employee,
-            shift: _shifts.where((shift) => shift.id == _shift)
-                .map((shift) => shift.name).firstOrNull ?? 'Turno no seleccionado',
-            onTap: () => context.go(Uri(
-                path: Routes.attendanceEmployee(employee.id),
-                queryParameters: {
-                  if (_shift != null) 'shift_id': _shift!,
-                }).toString()),
+            onTap: () => context.go(Routes.attendanceEmployee(employee.id)),
           ),
           Divider(height: 1, color: theme.dividerColor),
         ],
@@ -304,11 +264,10 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     ]);
   }
 }
+
 class _AttendanceEmployeeRow extends StatelessWidget {
-  const _AttendanceEmployeeRow(
-      {required this.employee, required this.shift, required this.onTap});
+  const _AttendanceEmployeeRow({required this.employee, required this.onTap});
   final EmployeeAdmin employee;
-  final String shift;
   final VoidCallback onTap;
 
   @override
@@ -358,7 +317,6 @@ class _AttendanceEmployeeRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
-          Text(shift, style: theme.textTheme.bodySmall),
           if (!employee.isActive)
             Text('Inactivo',
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -399,4 +357,3 @@ class _AttendanceEmployeeRow extends StatelessWidget {
         );
       });
 }
-

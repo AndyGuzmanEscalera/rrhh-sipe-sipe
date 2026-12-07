@@ -29,6 +29,7 @@ dependencies:
     path: packages/rrhh_repository
   data_table_2: 2.5.15
   file_picker: ^8.1.4
+  pdf: 3.11.1
 
 dev_dependencies:
   flutter_test:

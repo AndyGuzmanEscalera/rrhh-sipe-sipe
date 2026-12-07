@@ -8,6 +8,7 @@ import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 
 import '../models/attendance_presentation.dart';
+import '../models/attendance_pdf.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/marks_activation_dialog.dart';
 
@@ -32,6 +33,9 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   bool _showEmptyDays = false;
   String? _selectedShiftId;
   WorkShift? _selectedShift;
+  List<WorkShift> _shifts = const [];
+  bool _loadingShifts = true;
+  String? _shiftError;
 
   @override
   void initState() {
@@ -46,15 +50,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           ? const <String, String>{}
           : GoRouterState.of(context).uri.queryParameters;
       _selectedShiftId ??= query['shift_id'];
-      if (_selectedShiftId != null) {
-        sl<AttendanceRepository>().workShifts().then((result) {
-          if (!mounted) return;
-          setState(() => _selectedShift = result
-              .valueOrNull()
-              ?.where((shift) => shift.id == _selectedShiftId)
-              .firstOrNull);
-        });
-      }
       final from = DateTime.tryParse(query['desde'] ?? '');
       final to = DateTime.tryParse(query['hasta'] ?? '');
       if (from != null &&
@@ -65,12 +60,33 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
         _from = from;
         _to = to;
       }
-      _load();
+      _loadShifts();
+    });
+  }
+
+  Future<void> _loadShifts() async {
+    setState(() {
+      _loadingShifts = true;
+      _shiftError = null;
+    });
+    final result = await sl<AttendanceRepository>().workShifts();
+    if (!mounted) return;
+    setState(() {
+      _loadingShifts = false;
+      result.when(
+        ok: (value) {
+          _shifts = value.where((shift) => shift.active).toList();
+          _selectedShift =
+              _shifts.where((s) => s.id == _selectedShiftId).firstOrNull;
+        },
+        err: (failure) => _shiftError = failure.message,
+      );
     });
   }
 
   Future<void> _load() async {
-    if (_loading) return;
+    final shift = _selectedShift;
+    if (_loading || shift == null) return;
     final days = DateTime.utc(_to.year, _to.month, _to.day)
         .difference(DateTime.utc(_from.year, _from.month, _from.day))
         .inDays;
@@ -86,9 +102,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final format = DateFormat('yyyy-MM-dd');
     final response = await repository.reportRange(
         widget.employeeId, format.format(_from), format.format(_to),
-        evaluation: {
-          if (_selectedShiftId != null) 'shift_id': _selectedShiftId!,
-        });
+        evaluation: {'shift_id': shift.id});
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -140,11 +154,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 style: TextButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
-                onPressed: () =>
-                    context.go(Uri(path: Routes.attendance, queryParameters: {
-                      if (_selectedShiftId != null)
-                        'shift_id': _selectedShiftId!,
-                    }).toString()),
+                onPressed: () => context.go(Routes.attendance),
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Volver a funcionarios'))),
         DecoratedBox(
@@ -182,6 +192,28 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        SizedBox(
+                          width: 260,
+                          child: DropdownButtonFormField<WorkShift>(
+                            key: ValueKey(_shifts),
+                            value: _selectedShift,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                                labelText: 'Turno para evaluar'),
+                            items: [
+                              for (final shift in _shifts)
+                                DropdownMenuItem(
+                                    value: shift, child: Text(shift.name)),
+                            ],
+                            onChanged: _loading
+                                ? null
+                                : (shift) => setState(() {
+                                      _selectedShift = shift;
+                                      _report = null;
+                                      _error = null;
+                                    }),
+                          ),
+                        ),
                         OutlinedButton.icon(
                           key: const ValueKey('attendance-date-range'),
                           onPressed: _loading ? null : _pickRange,
@@ -194,12 +226,19 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   Align(
                       alignment: Alignment.centerLeft,
                       child: FilledButton.icon(
-                        onPressed: _loading ? null : _load,
+                        onPressed:
+                            _loading || _selectedShift == null ? null : _load,
                         icon: const Icon(Icons.search, size: 18),
                         label: const Text('Consultar'),
                       )),
                   const SizedBox(height: 6),
-                  if (_loading)
+                  if (_shiftError != null)
+                    AttendanceNotice(_shiftError!,
+                        error: true, onRetry: _loadShifts)
+                  else if (!_loadingShifts && _shifts.isEmpty)
+                    const AttendanceNotice(
+                        'No hay turnos activos para evaluar.')
+                  else if (_loading || _loadingShifts)
                     const LinearProgressIndicator()
                   else if (_error != null)
                     AttendanceNotice(_error!, error: true)
@@ -230,6 +269,25 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                             ?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     _ReportSummary(summary: report.summary),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        label: const Text('Generar PDF'),
+                        onPressed: () async {
+                          try {
+                            await downloadAttendancePdf(
+                                report, _selectedShift!);
+                          } catch (_) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context)
+                                .showSnackBar(const SnackBar(
+                              content: Text('No se pudo generar el PDF.'),
+                            ));
+                          }
+                        },
+                      ),
+                    ),
                   ],
                 ]),
           ),
@@ -528,7 +586,6 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                       ],
                       'Atraso (min)',
                       'Salida anticipada (min)',
-                      'Ausencia (min)',
                       'Horas extra (min)',
                       'Marcaciones',
                       'Estado',
@@ -579,7 +636,6 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                         for (final minutes in [
                           day.lateMinutes,
                           day.earlyMinutes,
-                          day.absenceMinutes,
                           day.overtimeMinutes
                         ])
                           DataCell(Text(attendanceMinutes(minutes))),
@@ -588,7 +644,7 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                         DataCell(SizedBox(
                           width: 240,
                           child: Text(
-                            _observations(day),
+                            attendanceObservations(day),
                             softWrap: true,
                           ),
                         )),
@@ -604,18 +660,6 @@ class _DailyReportTableState extends State<_DailyReportTable> {
               ),
             ));
       });
-
-  String _observations(ServerAttendanceDay day) {
-    final messages = {
-      for (final incident in day.incidents) incident.description,
-      for (final suggestion in day.suggestions) suggestion.description,
-      if (day.pending.contains('attendance_parameters'))
-        'Faltan parámetros de asistencia.',
-      if (day.pending.contains('employee_shift_source'))
-        'Falta seleccionar un turno para evaluar.',
-    };
-    return messages.isEmpty ? '—' : messages.join('\n');
-  }
 }
 
 class _ScheduledHours extends StatelessWidget {

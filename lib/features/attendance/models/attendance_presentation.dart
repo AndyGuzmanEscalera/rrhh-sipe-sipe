@@ -17,6 +17,16 @@ const attendanceMonths = [
   'Noviembre',
   'Diciembre'
 ];
+
+String attendanceObservations(ServerAttendanceDay day) {
+  final messages = {
+    for (final incident in day.incidents) incident.description,
+    for (final suggestion in day.suggestions) suggestion.description,
+    for (final pending in day.pending) attendanceDependency(pending),
+  };
+  return messages.isEmpty ? '—' : messages.join('\n');
+}
+
 String attendanceTime(DateTime? value, {bool seconds = false}) => value == null
     ? '—'
     : DateFormat(seconds ? 'HH:mm:ss' : 'HH:mm').format(value);

@@ -296,6 +296,26 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   icon: const Icon(Icons.search, size: 18),
                   label: const Text('Consultar'),
                 ),
+                if (canManageSlips)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: actionSize,
+                      textStyle: actionText,
+                      foregroundColor: UiColors.primary,
+                      side: const BorderSide(color: UiColors.primary),
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Agregar hoja de salida'),
+                    onPressed: _loading
+                        ? null
+                        : () async {
+                            final saved = await showAddExitSlipSheetDialog(
+                              context,
+                              employee: employee,
+                            );
+                            if (saved == true && mounted) await _load();
+                          },
+                  ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                       minimumSize: actionSize, textStyle: actionText),
@@ -320,20 +340,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                           }
                         },
                 ),
-                if (canManageSlips) ...[
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: actionSize, textStyle: actionText),
-                    icon: const Icon(Icons.post_add_outlined, size: 18),
-                    label: const Text('Agregar hoja de salida'),
-                    onPressed: _loading
-                        ? null
-                        : () async {
-                            final saved = await showAddExitSlipSheetDialog(context,
-                                employee: employee);
-                            if (saved == true && mounted) await _load();
-                          },
-                  ),
+                if (canManageSlips)
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                         minimumSize: actionSize, textStyle: actionText),
@@ -345,7 +352,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                       if (changed == true && mounted) await _load();
                     },
                   ),
-                ],
               ],
             ),
             if (_shiftError != null ||

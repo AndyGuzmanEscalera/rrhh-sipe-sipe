@@ -21,7 +21,8 @@ class BiometricImportBatch {
         requestedStartDate = _date(json['requested_start_date']),
         requestedEndDate = _date(json['requested_end_date']),
         executedBy = json['executed_by'] as String?,
-        errorMessage = json['error_message'] as String?;
+        errorMessage = json['error_message'] as String?,
+        photoStats = _photoStats(json);
 
   final String id;
   final String deviceId;
@@ -37,6 +38,7 @@ class BiometricImportBatch {
   final DateTime? requestedEndDate;
   final String? errorMessage;
   final String? executedBy;
+  final PhotoSyncStats? photoStats;
 
   /// Origen legible. La API sólo distingue API y archivo.
   bool get isPhotoSync => sourceFileName == '__photo_sync__';
@@ -62,6 +64,24 @@ class BiometricImportBatch {
       };
 
   bool get isActive => status == 'queued' || status == 'running';
+}
+
+class PhotoSyncStats {
+  PhotoSyncStats.fromJson(Map<String, dynamic> json)
+      : saved = (json['saved'] as num?)?.toInt() ?? 0,
+        noBiometricPhoto = (json['no_biometric_photo'] as num?)?.toInt() ?? 0,
+        skippedExisting = (json['skipped_existing'] as num?)?.toInt() ?? 0,
+        errors = (json['errors'] as num?)?.toInt() ?? 0;
+
+  final int saved;
+  final int noBiometricPhoto;
+  final int skippedExisting;
+  final int errors;
+}
+
+PhotoSyncStats? _photoStats(Map<String, dynamic> json) {
+  final raw = json['photo_stats'];
+  return raw is Map<String, dynamic> ? PhotoSyncStats.fromJson(raw) : null;
 }
 
 typedef BiometricBatchPage = ({List<BiometricImportBatch> items, int total});

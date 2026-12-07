@@ -7,6 +7,7 @@ import 'package:failures/failures.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/dialog_message.dart';
 import 'package:rrhh_sipe_sipe/core/helpers/status_state.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 import '../data/biometric_file_picker.dart';
 
 part 'biometric_import_state.dart';
@@ -261,13 +262,21 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
             return;
           }
           final failed = batch.status == 'failed';
+          final stats = batch.photoStats;
+          final summary = stats == null
+              ? 'Fotografías sincronizadas: ${batch.newRecords}/${batch.receivedRecords}. '
+                  'Errores: ${batch.errorRecords}.'
+              : 'Guardadas: ${stats.saved}. Sin foto biométrica: ${stats.noBiometricPhoto}. '
+                  'Omitidas (ya existían): ${stats.skippedExisting}. Errores: ${stats.errors}.';
+          if (!batch.isActive && stats != null && stats.saved > 0) {
+            EmployeePhotoAvatar.bumpCacheGeneration();
+          }
           emit(state.copyWith(
             syncing: false,
             generalStatus: failed ? GeneralStatus.error : GeneralStatus.success,
             message: failed
                 ? batch.errorMessage ?? 'La sincronización de fotografías falló.'
-                : 'Fotografías sincronizadas: ${batch.newRecords}/${batch.receivedRecords}. '
-                    'Omitidas o con error: ${batch.errorRecords}.',
+                : summary,
           ));
           await refreshHistory();
         },

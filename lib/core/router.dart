@@ -43,18 +43,20 @@ final GoRouter router = GoRouter(
           key: const ValueKey('workspace'),
           child: _ProtectedHomePage(option: option),
         ),
+        routes: [
+          if (option.menu == MenuEnum.attendance)
+            GoRoute(
+              path: ':employeeId',
+              pageBuilder: (_, state) => NoTransitionPage<void>(
+                key: state.pageKey,
+                child: _ProtectedHomePage(
+                  option: option,
+                  employeeId: state.pathParameters['employeeId']!,
+                ),
+              ),
+            ),
+        ],
       ),
-    GoRoute(
-      path: '${Routes.attendance}/:employeeId',
-      pageBuilder: (_, state) => NoTransitionPage<void>(
-        key: const ValueKey('workspace'),
-        child: _ProtectedHomePage(
-          option: menuOptions
-              .firstWhere((item) => item.menu == MenuEnum.attendance),
-          employeeId: state.pathParameters['employeeId']!,
-        ),
-      ),
-    ),
   ],
   errorBuilder: (context, state) => const ErrorScreen(),
 );

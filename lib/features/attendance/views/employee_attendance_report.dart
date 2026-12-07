@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
+import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
+import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 
@@ -154,7 +157,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                 style: TextButton.styleFrom(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
-                onPressed: () => context.go(Routes.attendance),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(Routes.attendance);
+                  }
+                },
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const Text('Volver a funcionarios'))),
         DecoratedBox(
@@ -185,7 +194,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   ],
                   if (_selectedShift case final shift?)
                     for (final block in shift.blocks)
-                      Text('${block.entry}–${block.exit} · '
+                      Text('${block.hours} · '
                           '${block.tolerance == null ? 'Tolerancia general' : 'Entrada +${block.tolerance} min'}'),
                   Wrap(
                       spacing: 12,
@@ -261,7 +270,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                     _DailyReportTable(
                         days: visibleDays,
                         singleShift: report.singleShift,
-                        multiDay: report.days.any((day) => day.crossDay),
+                        employeeId: widget.employeeId,
+                        shiftId: _selectedShift!.id,
                         onMarksChanged: _load),
                     const SizedBox(height: 16),
                     Text('INDICADORES DEL PERÍODO',
@@ -512,12 +522,13 @@ class _DailyReportTable extends StatefulWidget {
   const _DailyReportTable({
     required this.days,
     required this.singleShift,
-    this.multiDay = false,
+    required this.employeeId,
+    required this.shiftId,
     this.onMarksChanged,
   });
   final List<ServerAttendanceDay> days;
   final bool singleShift;
-  final bool multiDay;
+  final String employeeId, shiftId;
 
   /// Recalcula el informe tras activar o desactivar una marcación.
   final Future<void> Function()? onMarksChanged;
@@ -535,22 +546,35 @@ class _DailyReportTableState extends State<_DailyReportTable> {
     super.dispose();
   }
 
-  void _showMarks(BuildContext context, ServerAttendanceDay day) {
-    // Solo la hora de cada marcación RAW, en orden cronológico y numerada.
-    // No se interpretan como entrada ni salida.
-    showDialog<void>(
+  Future<void> _showMarks(BuildContext context, ServerAttendanceDay day) async {
+    final session = context.read<AppSessionCubit?>()?.state.userSession;
+    final canReview = hasPermission(session, Permissions.attendanceManage);
+    final onChanged = widget.onMarksChanged;
+    final saved = await showDialog<bool>(
         context: context,
-        builder: (context) => MarksActivationDialog(
-              day: day,
-              onChanged: widget.onMarksChanged ?? () async {},
-            ));
+        builder: (context) => canReview
+            ? MarkReviewDialog(
+                day: day,
+                save: (decisions, reason) => sl<AttendanceRepository>()
+                    .reviewMarks(
+                        widget.employeeId,
+                        widget.shiftId,
+                        DateFormat('yyyy-MM-dd').format(day.date),
+                        decisions,
+                        reason),
+              )
+            : MarksActivationDialog(
+                day: day,
+                readOnly: true,
+                onChanged: () async {},
+              ));
+    if (saved == true && mounted) await onChanged?.call();
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final theme = Theme.of(context);
         final singleShift = widget.singleShift;
-        final multiDay = widget.multiDay;
         return Scrollbar(
             controller: _scroll,
             thumbVisibility: true,
@@ -596,7 +620,7 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                         numeric: title.endsWith('(min)'),
                         label: SizedBox(
                           width: switch (title) {
-                            'Fecha' => multiDay ? 210 : 82,
+                            'Fecha' => 90,
                             'Entrada' || 'Salida' => 100,
                             'Entrada 1ra jornada' ||
                             'Salida 1ra jornada' ||
@@ -617,10 +641,7 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                   rows: [
                     for (final day in widget.days)
                       DataRow(cells: [
-                        DataCell(Text(multiDay && day.expectedTimes.length >= 2
-                            ? '${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.first)}'
-                                ' — ${DateFormat('dd/MM/yyyy HH:mm').format(day.expectedTimes.last)}'
-                            : attendanceDate(day.date))),
+                        DataCell(Text(attendanceDate(day.date))),
                         for (final stamp in singleShift
                             ? [
                                 day.morningEntry ?? day.afternoonEntry,
@@ -632,7 +653,10 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                                 day.afternoonEntry,
                                 day.finalExit
                               ])
-                          DataCell(Text(attendanceTime(stamp))),
+                          DataCell(Text(stamp != null &&
+                                  !DateUtils.isSameDay(stamp, day.date)
+                              ? DateFormat('dd/MM HH:mm').format(stamp)
+                              : attendanceTime(stamp))),
                         for (final minutes in [
                           day.lateMinutes,
                           day.earlyMinutes,

@@ -153,7 +153,7 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
                           Text('${shift.blocks.length} jornada(s)'),
                           for (final block in shift.blocks)
                             Text(
-                                '${block.entry}–${block.exit} · ${block.tolerance == null ? 'Tolerancia general' : '${block.tolerance} min'}'),
+                                '${block.hours} · ${block.tolerance == null ? 'Tolerancia general' : '${block.tolerance} min'}'),
                         ])),
                     DataCell(Text(shift.active ? 'Activo' : 'Inactivo')),
                     if (canManage)
@@ -197,6 +197,10 @@ class _ShiftFormState extends State<_ShiftForm> {
   late final _tolerances = List.generate(
       2, (i) => TextEditingController(text: '${_block(i)?.tolerance ?? 0}'));
   late int _count = widget.shift?.blocks.length == 2 ? 2 : 1;
+  late final _nextEntry =
+      List.generate(2, (i) => _block(i)?.startsNextDay ?? false);
+  late final _nextExit =
+      List.generate(2, (i) => _block(i)?.endsNextDay ?? false);
   bool _saving = false;
   String? _error;
 
@@ -224,10 +228,20 @@ class _ShiftFormState extends State<_ShiftForm> {
     final blocks = [
       for (var i = 0; i < _count; i++)
         ShiftBlock(_entries[i].text, _exits[i].text,
-            int.parse(_tolerances[i].text.trim())),
+            int.parse(_tolerances[i].text.trim()),
+            startsNextDay: _nextEntry[i], endsNextDay: _nextExit[i]),
     ];
-    if (blocks.any((block) => block.entry.compareTo(block.exit) >= 0) ||
-        (_count == 2 && blocks.first.exit.compareTo(blocks.last.entry) >= 0)) {
+    String key(String clock, bool nextDay) => '${nextDay ? 1 : 0}$clock';
+    if (blocks.any((block) =>
+            key(block.entry, block.startsNextDay)
+                .compareTo(key(block.exit, block.endsNextDay)) >=
+            0) ||
+        (_count == 2 &&
+            key(blocks.first.exit, blocks.first.endsNextDay).compareTo(
+                    key(blocks.last.entry, blocks.last.startsNextDay)) >=
+                0) ||
+        (blocks.last.endsNextDay &&
+            blocks.last.exit.compareTo(blocks.first.entry) >= 0)) {
       setState(() =>
           _error = 'Ingrese las entradas y salidas en orden cronológico.');
       return;
@@ -314,6 +328,19 @@ class _ShiftFormState extends State<_ShiftForm> {
                                           ? 'Seleccione la hora.'
                                           : null)),
                             ]),
+                        if (i > 0)
+                          CheckboxListTile(
+                            title: const Text('Entrada al día siguiente'),
+                            value: _nextEntry[i],
+                            onChanged: (value) =>
+                                setState(() => _nextEntry[i] = value!),
+                          ),
+                        CheckboxListTile(
+                          title: const Text('Salida al día siguiente'),
+                          value: _nextExit[i],
+                          onChanged: (value) =>
+                              setState(() => _nextExit[i] = value!),
+                        ),
                         const SizedBox(height: 8),
                         TextFormField(
                           controller: _tolerances[i],

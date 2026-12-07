@@ -57,6 +57,7 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   }
 
   Future<void> _load({bool reloadEmployees = true}) async {
+    if (_loading && _request != 0) return;
     final request = ++_request;
     setState(() {
       _loading = true;
@@ -89,6 +90,10 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       _loading = false;
       _error = error;
       if (error == null) {
+        if (_unit != null &&
+            !loaded.any((employee) => employee.unitId == _unit)) {
+          _unit = null;
+        }
         _employees
           ..clear()
           ..addAll(loaded);
@@ -215,10 +220,15 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       const SizedBox(height: 10),
       TextField(
         onChanged: _search,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Buscar funcionario',
           hintText: 'Nombre, apellidos, CI, cargo o unidad',
-          prefixIcon: Icon(Icons.search),
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: IconButton(
+            tooltip: 'Actualizar funcionarios',
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
         ),
       ),
       const SizedBox(height: 10),

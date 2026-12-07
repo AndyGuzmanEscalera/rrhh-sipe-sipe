@@ -49,8 +49,8 @@ Future<List<int>> buildAttendancePdf(AttendanceReport report, WorkShift shift) {
           'Cargo: ${employee.position ?? "-"}  |  Unidad: ${employee.unit ?? "-"}'),
       pw.Text(
           'Periodo: ${attendancePeriod(report.period, report.periodConfirmed)}'),
-      pw.Text(
-          'Turno seleccionado: ${shift.name} (${shift.blocks.map((b) => "${b.entry}-${b.exit}").join(" / ")})'),
+      pw.Text(printable(
+          'Turno seleccionado: ${shift.name} (${shift.blocks.map((b) => b.hours).join(" / ")})')),
       pw.SizedBox(height: 12),
       pw.TableHelper.fromTextArray(
         headers: const [

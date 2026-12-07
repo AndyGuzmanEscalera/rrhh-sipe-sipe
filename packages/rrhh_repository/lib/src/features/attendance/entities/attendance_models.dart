@@ -233,6 +233,10 @@ class ServerAttendanceDay {
             : _rows((j['schedule'] as Map)['events'])
                 .map((e) => DateTime.parse(e['expected_at'] as String))),
         crossDay = (j['schedule'] as Map?)?['cross_day'] == true,
+        eventKinds = List.unmodifiable(_rows((j['schedule'] as Map?)?['events'])
+            .map((event) => event['kind'] as String)),
+        manualDecisions = Map.unmodifiable(Map<String, String>.from(
+            j['manual_decisions'] as Map? ?? const {})),
         entryTolerances = _entryTolerances(j),
         morningEntry = _date(j['morning_entry']),
         morningExit = _date(j['morning_exit']),
@@ -271,6 +275,8 @@ class ServerAttendanceDay {
   final List<DateTime> expectedTimes;
   final List<num> entryTolerances;
   final bool crossDay;
+  final List<String> eventKinds;
+  final Map<String, String> manualDecisions;
   final DateTime? morningEntry, morningExit, afternoonEntry, finalExit;
   final double? lateMinutes,
       earlyMinutes,

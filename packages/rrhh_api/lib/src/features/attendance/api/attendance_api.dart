@@ -160,6 +160,15 @@ class AttendanceApi {
   // Activacion y desactivacion de marcaciones individuales
   // ------------------------------------------------------------------
 
+  Future<Map<String, dynamic>> reviewMarks(String employeeId, String shiftId,
+          String day, Map<String, String> decisions, String reason) =>
+      _api.requestWithoutBodyLogging(
+        '/rrhh/attendance/employees/$employeeId/shifts/$shiftId/days/$day/review',
+        method: 'PUT',
+        data: {'decisions': decisions, 'reason': reason},
+        operation: 'attendance.reviewMarks',
+      );
+
   Future<Map<String, dynamic>> setRecordActivation(
           String recordId, bool isActive,
           {String? reason}) =>

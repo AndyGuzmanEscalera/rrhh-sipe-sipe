@@ -165,6 +165,12 @@ class AttendanceRepository {
               endTolerance: endTolerance)));
 
   /// Activa o desactiva una marcacion. La marca permanece en el RAW.
+  Future<Result<void, Failure>> reviewMarks(String employeeId, String shiftId,
+          String day, Map<String, String> decisions, String reason) =>
+      _read('reviewMarks', () async {
+        await _api.reviewMarks(employeeId, shiftId, day, decisions, reason);
+      });
+
   Future<Result<void, Failure>> setRecordActivation(
     String recordId,
     bool isActive, {

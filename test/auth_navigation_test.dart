@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:rrhh_sipe_sipe/features/biometric_import/cubit/biometric_import_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/biometric_import/data/biometric_file_picker.dart';
+import 'package:rrhh_sipe_sipe/features/attendance/views/attendance_page.dart';
 import 'package:failures/failures.dart';
 import 'package:rrhh_sipe_sipe/features/home/side_menu/helpers/menu_options.dart';
 import 'package:rrhh_sipe_sipe/features/home/side_menu/cubit/side_menu_cubit.dart';
@@ -65,7 +66,15 @@ class _AttendanceEmployees extends Fake implements EmployeesAdminRepository {
 
 class _AttendanceRange extends Fake implements AttendanceRepository {
   @override
-  Future<Result<List<WorkShift>, Failure>> workShifts() async => ok([]);
+  Future<Result<List<WorkShift>, Failure>> workShifts() async => ok([
+        WorkShift.fromJson({
+          'id': 'fixture-shift',
+          'name': 'Turno QA',
+          'is_active': true,
+          'schedule_effective_from': '2026-01-01',
+          'blocks': [],
+        }),
+      ]);
 
   @override
   Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments(
@@ -125,10 +134,21 @@ void main() {
     await tester.pumpAndSettle();
     // El listado se carga una vez y el filtro por CI se aplica localmente.
     expect(employees.queries, [null]);
+    final listContext = tester.element(find.byType(AttendanceEmployeeList));
+    final scroll = Scrollable.of(listContext).position;
+    final offset = scroll.pixels;
     await tester.tap(find.text('Persona Sintética'));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path,
         '/asistencia/fixture-employee');
+    final selector = find.byType(DropdownButtonFormField<WorkShift>);
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turno QA').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consultar'));
+    await tester.pumpAndSettle();
     final now = DateTime.now();
     final iso = DateFormat('yyyy-MM-dd');
     expect(reports.requests.single, (
@@ -153,6 +173,8 @@ void main() {
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
     reports.empty = true;
+    await Scrollable.ensureVisible(tester.element(find.text('Consultar')), alignment: .4);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
     expect(reports.requests.last.$2, iso.format(DateTime(now.year, now.month)));
@@ -161,6 +183,17 @@ void main() {
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
     expect(find.text('Error de consulta de prueba'), findsOneWidget);
+    final back = find.text('Volver a funcionarios');
+    await Scrollable.ensureVisible(tester.element(back), alignment: .4);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    final returnedList = tester.element(find.byType(AttendanceEmployeeList));
+    expect(returnedList, same(listContext));
+    expect(Scrollable.of(returnedList).position.pixels, offset);
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '007');
+    expect(employees.queries, [null]);
     expect(tester.takeException(), isNull);
   });
 

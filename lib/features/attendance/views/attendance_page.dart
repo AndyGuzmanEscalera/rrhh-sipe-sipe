@@ -19,10 +19,7 @@ class AttendancePage extends StatelessWidget {
       child: employeeId == null
           ? const AttendanceEmployeeList()
           : EmployeeAttendanceReport(
-              key: ValueKey(employeeId),
-              employeeId: employeeId!,
-              shiftId:
-                  GoRouterState.of(context).uri.queryParameters['shift_id']));
+              key: ValueKey(employeeId), employeeId: employeeId!));
 }
 
 /// Listado compacto que usa únicamente el catálogo paginado de Correspondencia.

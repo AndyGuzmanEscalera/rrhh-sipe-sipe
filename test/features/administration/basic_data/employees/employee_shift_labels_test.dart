@@ -60,4 +60,38 @@ void main() {
     final id = currentEmployeeShiftId(rows, DateTime(2026, 7, 6));
     expect(id, 'current');
   });
+
+  test('cuenta días del periodo sin asignación vigente', () {
+    final rows = [
+      EmployeeShiftAssignment.fromJson({
+        'funcionario_id_external': 'e-1',
+        'shift_id': 's1',
+        'valid_from': '2026-10-01',
+        'valid_to': '2026-10-02',
+      }),
+    ];
+    final missing = daysWithoutShiftAssignment(
+      assignments: rows,
+      from: DateTime(2026, 10, 1),
+      to: DateTime(2026, 10, 4),
+    );
+    expect(missing, 2);
+  });
+
+  test('indica vigencia inmediata o desde mañana al cambiar turno', () {
+    expect(
+      employeeShiftEffectiveFromHint(
+        shiftSelection: 'nuevo',
+        initialShiftSelection: employeeShiftNoneValue,
+      ),
+      contains('inmediato'),
+    );
+    expect(
+      employeeShiftEffectiveFromHint(
+        shiftSelection: 'otro',
+        initialShiftSelection: 'viejo',
+      ),
+      contains('vigencia'),
+    );
+  });
 }

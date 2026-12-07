@@ -267,6 +267,7 @@ class ServerAttendanceDay {
         shift = j['schedule'] == null
             ? null
             : (j['schedule'] as Map)['name'] as String?,
+        scheduleShiftId = (j['schedule'] as Map?)?['shift_id'] as String?,
         nonWorking = (j['schedule'] as Map?)?['shift_id'] == 'nonworking',
         specialSchedule = j['special_schedule'] == null
             ? null
@@ -337,6 +338,7 @@ class ServerAttendanceDay {
   final DateTime date;
   final String status;
   final String? shift;
+  final String? scheduleShiftId;
   final bool nonWorking;
   final ServerDaySpecialSchedule? specialSchedule;
   final List<DateTime> expectedTimes;

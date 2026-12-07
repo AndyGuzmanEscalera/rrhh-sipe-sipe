@@ -52,7 +52,7 @@ class ControllerFieldDropdown<T> {
     _value = FormOption<T>();
   }
 
-  bool isExist() => _value.id != 0;
+  bool isExist() => _value.value != null || _value.text.isNotEmpty;
 
   FormOption<T> getValue() => _value;
 

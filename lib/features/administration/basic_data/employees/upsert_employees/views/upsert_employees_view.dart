@@ -70,6 +70,7 @@ class UpsertEmployeesView extends StatelessWidget {
         listeners: [
           ListenerPro<UpsertEmployeesCubit, UpsertEmployeesState>().event(
             onSuccess: (_) => listCubit.get(),
+            onError: (_) => listCubit.get(),
           ),
           BlocListener<UpsertEmployeesCubit, UpsertEmployeesState>(
             listenWhen: (previous, current) =>
@@ -118,7 +119,7 @@ void _syncShiftDropdown(
   if (selection == employeeShiftNoneValue) {
     inherited.shift.setDefaultValue(
       const FormOption(
-        id: 0,
+        id: -1,
         text: 'Sin turno asignado',
         value: employeeShiftNoneValue,
       ),
@@ -205,9 +206,14 @@ class UpsertEmployeesBody extends StatelessWidget {
             .toList();
 
         final session = context.watch<AppSessionCubit?>()?.state.userSession;
+        final canManageShifts =
+            hasPermission(session, Permissions.attendanceManage);
         final canAssignShift =
-            hasPermission(session, Permissions.attendanceManage) &&
-                state.shiftCatalogAvailable;
+            canManageShifts && state.shiftCatalogAvailable;
+        final shiftEffectiveHint = employeeShiftEffectiveFromHint(
+          shiftSelection: state.shiftSelection,
+          initialShiftSelection: state.initialShiftSelection,
+        );
         final shiftOptions = employeeShiftDropdownOptions(
           catalog: state.shifts,
           currentShiftId: state.shiftSelection == employeeShiftNoneValue
@@ -231,6 +237,10 @@ class UpsertEmployeesBody extends StatelessWidget {
             final unitId = inherited.unit.get();
             final positionId = inherited.position.get();
             if (unitId == null || positionId == null) return;
+
+            final shiftValue =
+                inherited.shift.get() ?? employeeShiftNoneValue;
+            upsertCubit.selectShift(shiftValue);
 
             if (isCreate) {
               upsertCubit.save(
@@ -303,31 +313,14 @@ class UpsertEmployeesBody extends StatelessWidget {
                     FormOption(id: 3, text: 'Eventual', value: 'EVENTUAL'),
                   ],
                 ),
-                AppDropdown<String>(
-                  controller: inherited.unit,
-                  label: 'Unidad',
-                  items: unitItems,
-                  validators: [
-                    RequiredValid(error: 'Seleccione una unidad'),
-                  ],
-                ),
-                AppDropdown<String>(
-                  controller: inherited.position,
-                  label: 'Cargo',
-                  items: positionItems,
-                  validators: [
-                    RequiredValid(error: 'Seleccione un cargo'),
-                  ],
-                ),
                 if (canAssignShift) ...[
-                  const SizedBox(height: 4),
                   AppDropdown<String>(
                     controller: inherited.shift,
                     label: 'Turno asignado (opcional)',
                     enabled: !isLoading,
                     items: [
                       const FormOption(
-                        id: 0,
+                        id: -1,
                         text: 'Sin turno asignado',
                         value: employeeShiftNoneValue,
                       ),
@@ -361,6 +354,17 @@ class UpsertEmployeesBody extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (shiftEffectiveHint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        shiftEffectiveHint,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: UiColors.textSecondary,
+                        ),
+                      ),
+                    ),
                   if (state.shiftError.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -372,7 +376,38 @@ class UpsertEmployeesBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                ],
+                ] else if (canManageShifts && !state.shiftCatalogAvailable)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'No se pudieron cargar los turnos. Revise su conexión o permisos de asistencia.',
+                      style: TextStyle(fontSize: 12, color: UiColors.warning),
+                    ),
+                  )
+                else if (!canManageShifts)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'La asignación de turnos requiere permiso de gestión de asistencia (rrhh.manage).',
+                      style: TextStyle(fontSize: 12, color: UiColors.textSecondary),
+                    ),
+                  ),
+                AppDropdown<String>(
+                  controller: inherited.unit,
+                  label: 'Unidad',
+                  items: unitItems,
+                  validators: [
+                    RequiredValid(error: 'Seleccione una unidad'),
+                  ],
+                ),
+                AppDropdown<String>(
+                  controller: inherited.position,
+                  label: 'Cargo',
+                  items: positionItems,
+                  validators: [
+                    RequiredValid(error: 'Seleccione un cargo'),
+                  ],
+                ),
               ],
             ),
           ),

@@ -107,22 +107,28 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
         },
       );
 
-      if (editing != null && shiftCatalogAvailable) {
-        final assignmentsResult =
-            await attendance.shiftAssignments(employeeId: editing.id);
-        if (isClosed) return;
-        assignmentsResult.when(
-          ok: (rows) => assignments = rows,
-          err: (failure) {
-            shiftError = FailureGeneric.message(
-              failure: failure,
-              messageResult: 'No se pudo consultar el turno asignado',
-            );
-          },
-        );
-        final currentId = currentEmployeeShiftId(assignments, DateTime.now());
-        shiftSelection =
-            currentId == null ? employeeShiftNoneValue : currentId;
+      if (editing != null) {
+        final directoryShift = editing.assignedShiftId;
+        if (directoryShift != null && directoryShift.isNotEmpty) {
+          shiftSelection = directoryShift;
+        }
+        if (shiftCatalogAvailable) {
+          final assignmentsResult =
+              await attendance.shiftAssignments(employeeId: editing.id);
+          if (isClosed) return;
+          assignmentsResult.when(
+            ok: (rows) => assignments = rows,
+            err: (failure) {
+              shiftError = FailureGeneric.message(
+                failure: failure,
+                messageResult: 'No se pudo consultar el turno asignado',
+              );
+            },
+          );
+          final currentId = currentEmployeeShiftId(assignments, DateTime.now());
+          shiftSelection =
+              currentId == null ? employeeShiftNoneValue : currentId;
+        }
       }
     }
 

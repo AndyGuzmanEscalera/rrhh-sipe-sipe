@@ -1,5 +1,6 @@
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
+import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
 import 'package:rrhh_sipe_sipe/core/util/form/controllers/controllers.dart';
 import 'package:rrhh_sipe_sipe/core/util/form/models/form_option.dart';
 import 'package:rrhh_sipe_sipe/core/util/form/result_validate.dart';
@@ -56,10 +57,11 @@ class UpsertEmployeesInherited extends InheritedWidget {
       );
     }
     if (entity.contractType != null) {
+      final code = entity.contractType!;
       contractType.setDefaultValue(FormOption<String>(
-        id: entity.contractType!.hashCode,
-        text: entity.contractType!,
-        value: entity.contractType!,
+        id: code.hashCode,
+        text: employeeContractTypeLabel(code),
+        value: code,
       ));
     }
   }

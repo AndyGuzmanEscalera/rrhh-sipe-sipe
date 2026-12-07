@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -5,6 +7,12 @@ import 'package:rrhh_repository/rrhh_repository.dart';
 import '../../../core/app/app_identity.dart';
 import '../../../core/platform/file_download_service.dart';
 import 'attendance_presentation.dart';
+
+const _ink = PdfColor.fromInt(0xFF172B3B);
+const _accent = PdfColor.fromInt(0xFF17635C);
+const _muted = PdfColor.fromInt(0xFF4C6270);
+const _line = PdfColor.fromInt(0xFFD8E2E6);
+const _paper = PdfColor.fromInt(0xFFF3F7F8);
 
 Future<void> downloadAttendancePdf(
     AttendanceReport report, WorkShift shift) async {
@@ -16,95 +24,218 @@ Future<void> downloadAttendancePdf(
   );
 }
 
-Future<List<int>> buildAttendancePdf(AttendanceReport report, WorkShift shift) {
+Future<List<int>> buildAttendancePdf(
+    AttendanceReport report, WorkShift shift) async {
   final employee = report.employee;
+  final asset = await rootBundle.load('assets/branding/sipe_sipe_crest.png');
+  final crest = pw.MemoryImage(
+      asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes));
+  final days = report.days.where((day) {
+    final excluded = day.excludedRecordIds.toSet();
+    return day.records.any((mark) => !excluded.contains(mark.recordId));
+  }).toList()
+    ..sort((a, b) => a.date.compareTo(b.date));
+  // Un día con horario institucional partido también necesita sus cuatro horas.
+  final split = shift.blocks.length == 2 ||
+      days.any((day) => day.expectedTimes.length > 2);
   final document = pw.Document(title: 'Informe individual de asistencia');
-  const accent = PdfColors.blueGrey900;
-  String printable(String value) =>
-      value.replaceAll('—', '-').replaceAll('–', '-');
+
   document.addPage(pw.MultiPage(
     maxPages: 400,
-    pageFormat: PdfPageFormat.letter,
-    margin: const pw.EdgeInsets.all(40),
-    theme: pw.ThemeData(defaultTextStyle: const pw.TextStyle(fontSize: 10)),
+    pageFormat: PdfPageFormat.letter.landscape,
+    margin: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 28),
+    theme: pw.ThemeData(
+        defaultTextStyle: const pw.TextStyle(color: _ink, fontSize: 10)),
     header: (context) => pw.Container(
-      padding: const pw.EdgeInsets.only(bottom: 8),
-      margin: const pw.EdgeInsets.only(bottom: 12),
+      margin: const pw.EdgeInsets.only(bottom: 13),
+      padding: const pw.EdgeInsets.only(bottom: 10),
       decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(color: accent))),
-      child: pw.Text(AppIdentity.institution.toUpperCase(),
-          style: pw.TextStyle(color: accent, fontWeight: pw.FontWeight.bold)),
+          border: pw.Border(bottom: pw.BorderSide(color: _accent, width: 2))),
+      child: pw.Row(children: [
+        pw.Image(crest, width: 48, height: 42, fit: pw.BoxFit.contain),
+        pw.SizedBox(width: 12),
+        pw.Expanded(
+            child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(AppIdentity.institution.toUpperCase(),
+                style: pw.TextStyle(
+                    color: _accent,
+                    fontSize: 10,
+                    letterSpacing: .7,
+                    fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Text('Informe individual de asistencia',
+                style:
+                    pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+          ],
+        )),
+      ]),
     ),
-    footer: (context) => pw.Align(
+    footer: (context) => pw.Container(
+      margin: const pw.EdgeInsets.only(top: 8),
+      padding: const pw.EdgeInsets.only(top: 6),
+      decoration: const pw.BoxDecoration(
+          border: pw.Border(top: pw.BorderSide(color: _line))),
       alignment: pw.Alignment.centerRight,
-      child: pw.Text('${context.pageNumber} / ${context.pagesCount}'),
+      child: pw.Text('Página ${context.pageNumber} de ${context.pagesCount}',
+          style: const pw.TextStyle(fontSize: 9, color: _muted)),
     ),
     build: (context) => [
-      pw.Text('Informe individual de asistencia',
-          style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-      pw.SizedBox(height: 8),
-      pw.Text(
-          'Funcionario: ${employee.name}  |  CI: ${employee.document ?? "-"}'),
-      pw.Text(
-          'Cargo: ${employee.position ?? "-"}  |  Unidad: ${employee.unit ?? "-"}'),
-      pw.Text(
-          'Periodo: ${attendancePeriod(report.period, report.periodConfirmed)}'),
-      pw.Text(printable(
-          'Turno seleccionado: ${shift.name} (${shift.blocks.map((b) => b.hours).join(" / ")})')),
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: const pw.BoxDecoration(
+            color: _paper,
+            border: pw.Border.fromBorderSide(pw.BorderSide(color: _line))),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Expanded(flex: 3, child: _field('Funcionario', employee.name)),
+              pw.Expanded(child: _field('CI', employee.document ?? '-')),
+              pw.Expanded(
+                  flex: 2,
+                  child: _field('Periodo',
+                      attendancePeriod(report.period, report.periodConfirmed))),
+            ]),
+            pw.SizedBox(height: 8),
+            pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.Expanded(
+                  flex: 2, child: _field('Cargo', employee.position ?? '-')),
+              pw.Expanded(
+                  flex: 2, child: _field('Unidad', employee.unit ?? '-')),
+              pw.Expanded(
+                  flex: 3,
+                  child: _field(
+                      'Turno seleccionado',
+                      [
+                        shift.name,
+                        ...shift.blocks.map((block) => _printable(block.hours))
+                      ].join('  |  '))),
+            ]),
+          ],
+        ),
+      ),
       pw.SizedBox(height: 12),
       pw.TableHelper.fromTextArray(
-        headers: const [
+        headers: [
           'Fecha',
+          'Entrada 1',
+          'Salida 1',
+          if (split) ...['Entrada 2', 'Salida 2'],
           'Horas extra (min)',
           'Atraso (min)',
           'Estado',
-          'Motivo'
         ],
-        data: [
-          for (final day in report.days)
-            [
-              attendanceDate(day.date),
-              printable(attendanceMinutes(day.overtimeMinutes)),
-              printable(attendanceMinutes(day.lateMinutes)),
-              attendanceStatusLabel(day.status),
-              printable(attendanceObservations(day)),
-            ],
-        ],
-        headerDecoration: const pw.BoxDecoration(color: accent),
+        data: days.map((day) => _attendanceRow(day, split)).toList(),
+        border: const pw.TableBorder(
+          left: pw.BorderSide(color: _line),
+          right: pw.BorderSide(color: _line),
+          bottom: pw.BorderSide(color: _line),
+          horizontalInside: pw.BorderSide(color: _line),
+        ),
+        headerDecoration: const pw.BoxDecoration(color: _ink),
         headerStyle: pw.TextStyle(
             color: PdfColors.white,
             fontWeight: pw.FontWeight.bold,
-            fontSize: 9),
-        cellStyle: const pw.TextStyle(fontSize: 9),
-        cellPadding: const pw.EdgeInsets.all(5),
-        oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey100),
-        columnWidths: const {
-          0: pw.FixedColumnWidth(66),
-          1: pw.FixedColumnWidth(62),
-          2: pw.FixedColumnWidth(56),
-          3: pw.FixedColumnWidth(62),
-          4: pw.FlexColumnWidth(),
-        },
-        cellAlignments: const {
-          1: pw.Alignment.centerRight,
-          2: pw.Alignment.centerRight
+            fontSize: 10),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        cellAlignment: pw.Alignment.center,
+        oddRowDecoration: const pw.BoxDecoration(color: _paper),
+        columnWidths: {
+          0: const pw.FlexColumnWidth(1.1),
+          for (var i = 1; i <= (split ? 4 : 2); i++)
+            i: const pw.FlexColumnWidth(1),
+          (split ? 5 : 3): const pw.FlexColumnWidth(1.35),
+          (split ? 6 : 4): const pw.FlexColumnWidth(1.15),
+          (split ? 7 : 5): const pw.FlexColumnWidth(1.2),
         },
       ),
-      pw.SizedBox(height: 12),
-      pw.Text(
-          'Totales   Horas extra: ${printable(attendanceMinutes(report.summary?.overtimeMinutes))} min'
-          '    |    Atraso: ${printable(attendanceMinutes(report.summary?.lateMinutes))} min',
-          style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+      if (days.isEmpty)
+        pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 12),
+            child: pw.Text(
+                'No hay fechas con marcaciones activas en el periodo.',
+                style: const pw.TextStyle(color: _muted))),
+      pw.SizedBox(height: 13),
       pw.Container(
-        padding: const pw.EdgeInsets.only(top: 58),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: const pw.BoxDecoration(
+            color: _paper,
+            border: pw.Border(left: pw.BorderSide(color: _accent, width: 3))),
+        child: pw.Row(children: [
+          pw.Expanded(
+              child: pw.Text('Totales del periodo',
+                  style: pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold, fontSize: 12))),
+          pw.Expanded(
+              child: _field('Horas extra (min)',
+                  _pdfMinutes(report.summary?.overtimeMinutes))),
+          pw.Expanded(
+              child: _field(
+                  'Atraso (min)', _pdfMinutes(report.summary?.lateMinutes))),
+        ]),
+      ),
+      pw.Container(
+        padding: const pw.EdgeInsets.only(top: 52),
         alignment: pw.Alignment.center,
         child: pw.Column(children: [
-          pw.Container(width: 180, height: 1, color: accent),
-          pw.SizedBox(height: 5),
-          pw.Text('Firma y sello'),
+          pw.Container(width: 230, height: .75, color: _ink),
+          pw.SizedBox(height: 6),
+          pw.Text('Firma y sello', style: const pw.TextStyle(color: _muted)),
         ]),
       ),
     ],
   ));
   return document.save();
 }
+
+pw.Widget _field(String label, String value) => pw.Padding(
+      padding: const pw.EdgeInsets.only(right: 8),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(label.toUpperCase(),
+              style: pw.TextStyle(
+                  fontSize: 8,
+                  color: _muted,
+                  letterSpacing: .5,
+                  fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 3),
+          pw.Text(_printable(value),
+              style:
+                  pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
+        ],
+      ),
+    );
+
+List<String> _attendanceRow(ServerAttendanceDay day, bool split) {
+  final twoBlocks = day.expectedTimes.length > 2;
+  return [
+    attendanceDate(day.date),
+    _markTime(
+        day.morningEntry ?? (twoBlocks ? null : day.afternoonEntry), day.date),
+    _markTime(twoBlocks ? day.morningExit : day.finalExit ?? day.morningExit,
+        day.date),
+    if (split) ...[
+      _markTime(twoBlocks ? day.afternoonEntry : null, day.date),
+      _markTime(twoBlocks ? day.finalExit : null, day.date),
+    ],
+    _pdfMinutes(day.overtimeMinutes),
+    _pdfMinutes(day.lateMinutes),
+    attendanceStatusLabel(day.status),
+  ];
+}
+
+String _markTime(DateTime? stamp, DateTime day) {
+  if (stamp == null) return '-';
+  final sameDay = stamp.year == day.year &&
+      stamp.month == day.month &&
+      stamp.day == day.day;
+  return DateFormat(sameDay ? 'HH:mm:ss' : 'dd/MM HH:mm:ss').format(stamp);
+}
+
+String _pdfMinutes(double? value) => _printable(attendanceMinutes(value));
+
+String _printable(String value) =>
+    value.replaceAll('—', '-').replaceAll('–', '-');

@@ -139,7 +139,11 @@ class MainScreenPage extends StatelessWidget {
                   ),
                   Expanded(
                       child: SingleChildScrollView(
-                          padding: EdgeInsets.all(compact ? 20 : 36),
+                          padding: EdgeInsets.all(
+                            attendanceEmployeeId != null
+                                ? 24
+                                : (compact ? 20 : 36),
+                          ),
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [

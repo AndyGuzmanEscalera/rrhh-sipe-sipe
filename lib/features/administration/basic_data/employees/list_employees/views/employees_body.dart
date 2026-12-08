@@ -1,6 +1,5 @@
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
-import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/list_employees/cubit/employees_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/administration/common/admin_logical_delete_dialog.dart';
@@ -14,7 +13,6 @@ import 'package:rrhh_sipe_sipe/shared/widgets/section_header.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../bulk_shift_assignment_dialog.dart';
 import '../../../employee_detail/employee_detail_page.dart';
 
 class EmployeesBody extends StatelessWidget {
@@ -24,8 +22,6 @@ class EmployeesBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<AppSessionCubit>().state.userSession;
     final canManage = hasPermission(session, Permissions.employeesManage);
-    final canAssignShifts =
-        hasPermission(session, Permissions.attendanceManage);
     final cubit = context.read<EmployeesCubit>();
 
     return Padding(
@@ -36,17 +32,6 @@ class EmployeesBody extends StatelessWidget {
             title: 'Funcionarios',
             subtitle: 'Personal institucional vinculado al sistema',
             actions: [
-              if (canAssignShifts)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: UiColors.primary,
-                    side: const BorderSide(color: UiColors.primary),
-                  ),
-                  onPressed: () => showBulkShiftAssignmentDialog(context,
-                      listCubit: cubit),
-                  icon: const Icon(Icons.groups_2_outlined),
-                  label: const Text('Asignar turnos'),
-                ),
               if (canManage)
                 ElevatedButton.icon(
                   onPressed: () {

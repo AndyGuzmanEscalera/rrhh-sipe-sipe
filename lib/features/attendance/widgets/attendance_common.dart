@@ -45,16 +45,22 @@ class AttendancePending extends StatelessWidget {
   const AttendancePending(this.dependencies, {super.key});
   final List<String> dependencies;
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const AttendanceNotice(
-            'El reporte aún no puede evaluarse completamente.'),
-        for (final item in dependencies)
-          Padding(
-              padding: const EdgeInsets.only(left: 26, bottom: 4),
-              child: Text('• ${attendanceDependency(item)}',
-                  style: const TextStyle(fontSize: 12))),
-      ]);
+  Widget build(BuildContext context) {
+    final visible = attendanceReportPendingKeys(dependencies);
+    if (visible.isEmpty) return const SizedBox.shrink();
+    final onlyCoverage = visible.every((key) => key == 'biometric_coverage');
+    final title = onlyCoverage
+        ? 'Aún no se puede confirmar la cobertura biométrica de todo el periodo.'
+        : 'El reporte aún no puede evaluarse completamente.';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      AttendanceNotice(title),
+      for (final item in visible)
+        Padding(
+            padding: const EdgeInsets.only(left: 26, bottom: 4),
+            child: Text('• ${attendanceDependency(item)}',
+                style: const TextStyle(fontSize: 12))),
+    ]);
+  }
 }
 
 class AttendanceSummaryStrip extends StatelessWidget {

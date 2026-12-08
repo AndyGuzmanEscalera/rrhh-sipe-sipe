@@ -18,6 +18,8 @@ import '../widgets/compact_date_range_picker.dart';
 import '../widgets/exit_slip_sheets.dart';
 import '../widgets/marks_activation_dialog.dart';
 import '../../administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/status_badge.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
   const EmployeeAttendanceReport({required this.employeeId, super.key});
@@ -238,7 +240,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
         ),
         if (employee != null) ...[
           const SizedBox(height: 10),
-          _EmployeeInfoCard(employee: employee),
+          _EmployeeInfoCard(
+              employee: employee, employeeId: widget.employeeId),
         ],
         const SizedBox(height: 12),
         _ReportCard(
@@ -414,12 +417,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
         ),
         if (report != null && !_loading && _error == null) ...[
           const SizedBox(height: 12),
-          Text('Indicadores del periodo',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          _ReportSummary(summary: report.summary),
-          const SizedBox(height: 12),
           _InstitutionalPeriodCard(
             rows: institutionalPeriodRows(
               schedules: _institutionalSchedules,
@@ -451,6 +448,12 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          Text('Resumen de asistencia',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          _ReportSummary(summary: report.summary),
         ],
       ],
     );
@@ -458,70 +461,99 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
 }
 
 class _EmployeeInfoCard extends StatelessWidget {
-  const _EmployeeInfoCard({required this.employee});
+  const _EmployeeInfoCard({required this.employee, required this.employeeId});
   final AttendanceEmployee employee;
+  final String employeeId;
 
   static String _value(String? raw) =>
       (raw == null || raw.trim().isEmpty) ? '—' : raw;
 
+  static String _contractLabel(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return '—';
+    return employeeContractTypeLabel(raw.trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final nameStyle = theme.textTheme.titleMedium?.copyWith(
-      fontSize: 16, fontWeight: FontWeight.w800, color: UiColors.textPrimary);
+    final nameStyle = theme.textTheme.titleLarge?.copyWith(
+      fontSize: 18,
+      fontWeight: FontWeight.w800,
+      color: UiColors.textPrimary,
+      height: 1.15,
+    );
     final positionStyle = theme.textTheme.bodyMedium?.copyWith(
         fontSize: 13, fontWeight: FontWeight.w600, color: UiColors.textSecondary);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: UiColors.surface,
         border: Border.all(color: UiColors.border),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(employee.name, style: nameStyle),
-          if (_value(employee.position) != '—') ...[
-            const SizedBox(height: 2),
-            Text(_value(employee.position), style: positionStyle),
-          ],
-          const SizedBox(height: 8),
-          LayoutBuilder(builder: (context, constraints) {
-            const gap = 8.0;
-            final stacked = constraints.maxWidth < 420;
-            final meta = [
-              _EmployeeMetaField(label: 'CI', value: _value(employee.document)),
-              _EmployeeMetaField(
-                  label: 'Unidad', value: _value(employee.unit)),
-              _EmployeeMetaField(
-                  label: 'Tipo de contrato',
-                  value: _value(employee.contract)),
-            ];
-            if (stacked) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < meta.length; i++) ...[
-                    if (i > 0) const SizedBox(height: gap),
-                    meta[i],
-                  ],
-                ],
-              );
-            }
-            final width = (constraints.maxWidth - gap * 2) / 3;
-            return Row(
+      child: LayoutBuilder(builder: (context, constraints) {
+        final stacked = constraints.maxWidth < 520;
+        final details = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var i = 0; i < meta.length; i++) ...[
-                  if (i > 0) const SizedBox(width: gap),
-                  SizedBox(width: width, child: meta[i]),
-                ],
+                Expanded(child: Text(employee.name, style: nameStyle)),
+                const SizedBox(width: 8),
+                StatusBadge(
+                    label: employee.isActive ? 'Activo' : 'Inactivo'),
               ],
-            );
-          }),
-        ],
-      ),
+            ),
+            if (_value(employee.position) != '—') ...[
+              const SizedBox(height: 4),
+              Text(_value(employee.position), style: positionStyle),
+            ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 16,
+              runSpacing: 10,
+              children: [
+                _EmployeeMetaField(
+                    label: 'Cédula de identidad',
+                    value: _value(employee.document)),
+                _EmployeeMetaField(
+                    label: 'Unidad organizacional',
+                    value: _value(employee.unit)),
+                _EmployeeMetaField(
+                    label: 'Tipo de contrato',
+                    value: _contractLabel(employee.contract)),
+              ],
+            ),
+          ],
+        );
+        final photo = ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: EmployeePhotoAvatar(
+            employeeId: employeeId,
+            name: employee.name,
+            radius: 50,
+          ),
+        );
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: photo),
+              const SizedBox(height: 12),
+              details,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            photo,
+            const SizedBox(width: 16),
+            Expanded(child: details),
+          ],
+        );
+      }),
     );
   }
 }
@@ -639,45 +671,52 @@ class _ReportSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final values = <(IconData, String, String)>[
-      (Icons.fingerprint, 'Marcaciones', summary?.records.toString() ?? '—'),
-      (
-        Icons.info_outline,
-        'Días con observación',
-        (summary?.evaluated ?? 0) > 0 ? summary!.observations.toString() : '—'
-      ),
-      (
-        Icons.schedule,
-        'Atrasos (min)',
-        attendanceMinutes(summary?.lateMinutes)
-      ),
-      (
-        Icons.logout,
-        'Salidas anticipadas (min)',
-        attendanceMinutes(summary?.earlyMinutes)
-      ),
-      (
-        Icons.more_time,
-        'Horas extra (min)',
-        attendanceMinutes(summary?.overtimeMinutes)
-      ),
+    final s = summary;
+    if (s == null) {
+      return const AttendanceNotice(
+          'No hay un resumen evaluado para este período.');
+    }
+    final values = <(IconData, String, String, Color)>[
+      (Icons.calendar_today_outlined, 'Días evaluados', '${s.evaluated}',
+          UiColors.primary),
+      (Icons.check_circle_outline, 'Normales', '${s.normal}', UiColors.success),
+      (Icons.info_outline, 'Observaciones', '${s.observations}',
+          UiColors.warning),
+      (Icons.warning_amber_outlined, 'Anomalías', '${s.anomalies}',
+          UiColors.danger),
+      (Icons.hourglass_empty_outlined, 'Sin datos', '${s.noData}',
+          UiColors.textMuted),
+      (Icons.fingerprint, 'Marcaciones', '${s.records}', UiColors.primary),
+      (Icons.report_problem_outlined, 'Incidencias', '${s.incidents}',
+          UiColors.warning),
+      (Icons.schedule, 'Atrasos (min)', attendanceMinutes(s.lateMinutes),
+          UiColors.warning),
+      (Icons.logout, 'Salidas anticipadas (min)',
+          attendanceMinutes(s.earlyMinutes), UiColors.warning),
+      (Icons.more_time, 'Horas extra (min)',
+          attendanceMinutes(s.overtimeMinutes), UiColors.primary),
+      if (s.grossEarlyMinutes != null)
+        (Icons.timer_off_outlined, 'Salida bruta (min)',
+            attendanceMinutes(s.grossEarlyMinutes), UiColors.textMuted),
+      if (s.absenceMinutes != null)
+        (Icons.event_busy_outlined, 'Ausencia (min)',
+            attendanceMinutes(s.absenceMinutes), UiColors.danger),
     ];
     return LayoutBuilder(builder: (context, constraints) {
       const spacing = 10.0;
-      final columns = ((constraints.maxWidth + spacing) / 130)
-          .floor()
-          .clamp(1, values.length);
+      final columns =
+          ((constraints.maxWidth + spacing) / 148).floor().clamp(1, 4);
       final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
       final theme = Theme.of(context);
       return Wrap(
         spacing: spacing,
         runSpacing: spacing,
         children: [
-          for (final (icon, label, value) in values)
+          for (final (icon, label, value, accent) in values)
             Container(
               width: width,
-              padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(minHeight: 76),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              constraints: const BoxConstraints(minHeight: 72),
               decoration: BoxDecoration(
                 color: UiColors.surface,
                 border: Border.all(color: UiColors.border),
@@ -687,18 +726,18 @@ class _ReportSummary extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Icon(icon, size: 15, color: UiColors.primary),
+                    Icon(icon, size: 15, color: accent),
                     const SizedBox(width: 7),
                     Expanded(
                         child: Text(label,
                             style: theme.textTheme.labelMedium?.copyWith(
-                                fontSize: 12, color: UiColors.textSecondary))),
+                                fontSize: 11.5, color: UiColors.textSecondary))),
                   ]),
                   const SizedBox(height: 4),
                   Text(value,
                       style: theme.textTheme.titleLarge?.copyWith(
                           color: UiColors.textPrimary,
-                          fontSize: 22,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ],

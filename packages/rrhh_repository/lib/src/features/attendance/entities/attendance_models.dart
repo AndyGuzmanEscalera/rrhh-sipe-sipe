@@ -104,9 +104,11 @@ class AttendanceEmployee {
         itemCode = j['item_code'] as String?,
         unit = j['unit_name'] as String?,
         position = j['position_name'] as String?,
-        contract = j['contract_type_name'] as String?;
+        contract = j['contract_type_name'] as String?,
+        isActive = j['is_active'] as bool? ?? true;
   final String id, name;
   final String? document, itemCode, unit, position, contract;
+  final bool isActive;
 }
 
 class AttendanceSummary {

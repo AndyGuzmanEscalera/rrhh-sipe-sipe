@@ -40,13 +40,25 @@ String attendanceExitSheetObservation(ServerAttendanceDay day) {
   return '-';
 }
 
+bool attendanceShowDayPending(ServerAttendanceDay day, String key) {
+  if (key != 'biometric_coverage') return true;
+  if (day.status == 'NORMAL' && day.records.isNotEmpty) return false;
+  if (day.status == 'IN_PROGRESS') return false;
+  return true;
+}
+
+List<String> attendanceReportPendingKeys(List<String> pending) =>
+    List<String>.unmodifiable(pending);
+
 String attendanceObservations(ServerAttendanceDay day) {
   final exitSheet = day.justificationObservation?.trim();
   final messages = {
     if (exitSheet != null && exitSheet.isNotEmpty) exitSheet,
     for (final incident in day.incidents) incident.description,
     for (final suggestion in day.suggestions) suggestion.description,
-    for (final pending in day.pending) attendanceDependency(pending),
+    for (final pending in day.pending)
+      if (attendanceShowDayPending(day, pending))
+        attendanceDependency(pending),
   };
   return messages.isEmpty ? '—' : messages.join('\n');
 }

@@ -15,7 +15,6 @@ import '../models/attendance_pdf.dart';
 import '../models/institutional_period.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/compact_date_range_picker.dart';
-import '../widgets/exit_slip_sheets.dart';
 import '../widgets/marks_activation_dialog.dart';
 import '../../administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
@@ -196,8 +195,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final dateFormat = DateFormat('dd/MM/yyyy');
     const actionSize = Size(122, 36);
     const actionText = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
-    final canManageSlips =
-        hasPermission(session, Permissions.attendanceManage) && employee != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -341,26 +338,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   icon: const Icon(Icons.search, size: 18),
                   label: const Text('Consultar'),
                 ),
-                if (canManageSlips)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: actionSize,
-                      textStyle: actionText,
-                      foregroundColor: UiColors.primary,
-                      side: const BorderSide(color: UiColors.primary),
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Agregar hoja de salida'),
-                    onPressed: _loading
-                        ? null
-                        : () async {
-                            final saved = await showAddExitSlipSheetDialog(
-                              context,
-                              employee: employee,
-                            );
-                            if (saved == true && mounted) await _load();
-                          },
-                  ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                       minimumSize: actionSize, textStyle: actionText),
@@ -385,18 +362,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                           }
                         },
                 ),
-                if (canManageSlips)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: actionSize, textStyle: actionText),
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    label: const Text('Ver hojas de salida'),
-                    onPressed: () async {
-                      final changed = await showExitSlipHistoryDialog(context,
-                          employeeId: widget.employeeId, employee: employee);
-                      if (changed == true && mounted) await _load();
-                    },
-                  ),
               ],
             ),
             if (_shiftError != null ||
@@ -951,21 +916,37 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                               : UiColors.background),
                           cells: [
                             DataCell(Text(attendanceDate(day.date))),
-                            for (final stamp in singleShift
+                            for (final slot in singleShift
                                 ? [
-                                    day.morningEntry ?? day.afternoonEntry,
-                                    day.finalExit ?? day.morningExit
+                                    (
+                                      day.morningEntry ?? day.afternoonEntry,
+                                      'morning_entry'
+                                    ),
+                                    (
+                                      day.finalExit ?? day.morningExit,
+                                      'final_exit'
+                                    )
                                   ]
                                 : [
-                                    day.morningEntry,
-                                    day.morningExit,
-                                    day.afternoonEntry,
-                                    day.finalExit
+                                    (day.morningEntry, 'morning_entry'),
+                                    (day.morningExit, 'morning_exit'),
+                                    (day.afternoonEntry, 'afternoon_entry'),
+                                    (day.finalExit, 'final_exit'),
                                   ])
-                              DataCell(Text(stamp != null &&
-                                      !DateUtils.isSameDay(stamp, day.date)
-                                  ? DateFormat('dd/MM HH:mm').format(stamp)
-                                  : attendanceTime(stamp))),
+                              DataCell(
+                                Text(
+                                  slot.$1 != null &&
+                                          !DateUtils.isSameDay(slot.$1!, day.date)
+                                      ? '${DateFormat('dd/MM HH:mm').format(slot.$1!)}${day.isBiometricJustifiedKind(slot.$2) ? ' · justif.' : ''}'
+                                      : attendanceEvaluatedMark(
+                                          day, slot.$1, slot.$2),
+                                  style: day.isBiometricJustifiedKind(slot.$2)
+                                      ? const TextStyle(
+                                          color: UiColors.primary,
+                                          fontWeight: FontWeight.w600)
+                                      : null,
+                                ),
+                              ),
                             for (final minutes in [
                               day.lateMinutes,
                               day.earlyMinutes,

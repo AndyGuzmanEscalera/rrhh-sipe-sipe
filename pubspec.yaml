@@ -1,7 +1,7 @@
 name: rrhh_sipe_sipe
 description: Sistema de Recursos Humanos GAM Sipe Sipe.
 publish_to: 'none'
-version: 1.0.15+1
+version: 1.0.19+1
 
 environment:
   sdk: '>=3.4.4 <4.0.0'

@@ -260,6 +260,124 @@ class AttendanceApi {
         operation: 'attendance.exitAuthorization.voidOne',
       );
 
+  // ------------------------------------------------------------------
+  // Papeletas de salida (administración global)
+  // ------------------------------------------------------------------
+
+  static const _adminExitAuthorizations = '/rrhh/attendance/exit-authorizations';
+
+  Future<Map<String, dynamic>> listAdminExitAuthorizations({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    String? dateFrom,
+    String? dateTo,
+    String? reasonCode,
+    String? contractType,
+    bool? isActive,
+    bool includeVoided = false,
+  }) =>
+      _api.get(
+        _adminExitAuthorizations,
+        queryParameters: {
+          'page': page,
+          'page_size': pageSize,
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (dateFrom != null) 'date_from': dateFrom,
+          if (dateTo != null) 'date_to': dateTo,
+          if (reasonCode != null) 'reason_code': reasonCode,
+          if (contractType != null) 'contract_type': contractType,
+          if (isActive != null) 'is_active': isActive,
+          'include_voided': includeVoided,
+        },
+        operation: 'attendance.exitAuthorization.admin.list',
+      );
+
+  Future<Map<String, dynamic>> saveAdminExitAuthorization(
+          Map<String, Object?> values) =>
+      _api.put(_adminExitAuthorizations,
+          data: values, operation: 'attendance.exitAuthorization.admin.save');
+
+  Future<void> voidAdminExitAuthorization(String authorizationId) => _api.delete(
+        '$_adminExitAuthorizations/${Uri.encodeComponent(authorizationId)}',
+        operation: 'attendance.exitAuthorization.admin.void',
+      );
+
+  // ------------------------------------------------------------------
+  // Justificativos de marcación
+  // ------------------------------------------------------------------
+
+  static const _markJustifications = '/rrhh/attendance/mark-justifications';
+
+  Future<List<Map<String, dynamic>>> listMarkJustifications({
+    String? dateFrom,
+    String? dateTo,
+    bool? active,
+    int page = 1,
+    int pageSize = 50,
+  }) =>
+      _api.getList(
+        _markJustifications,
+        queryParameters: {
+          if (dateFrom != null) 'date_from': dateFrom,
+          if (dateTo != null) 'date_to': dateTo,
+          if (active != null) 'active': active,
+          'page': page,
+          'page_size': pageSize,
+        },
+        operation: 'attendance.markJustifications.list',
+      );
+
+  Future<Map<String, dynamic>> getMarkJustification(String id) => _api.get(
+        '$_markJustifications/${Uri.encodeComponent(id)}',
+        operation: 'attendance.markJustifications.get',
+      );
+
+  Future<Map<String, dynamic>> createMarkJustification(
+          Map<String, Object?> values) =>
+      _api.post(_markJustifications,
+          data: values, operation: 'attendance.markJustifications.create');
+
+  Future<Map<String, dynamic>> updateMarkJustification(
+          String id, Map<String, Object?> values) =>
+      _api.put('$_markJustifications/${Uri.encodeComponent(id)}',
+          data: values, operation: 'attendance.markJustifications.update');
+
+  Future<Map<String, dynamic>> voidMarkJustification(String id) => _api.delete(
+        '$_markJustifications/${Uri.encodeComponent(id)}',
+        operation: 'attendance.markJustifications.void',
+      );
+
+  Future<List<Map<String, dynamic>>> markJustificationHistory(String id) =>
+      _api.getList(
+        '$_markJustifications/${Uri.encodeComponent(id)}/history',
+        operation: 'attendance.markJustifications.history',
+      );
+
+  // ------------------------------------------------------------------
+  // Exportación masiva de informes
+  // ------------------------------------------------------------------
+
+  static const _exports = '/rrhh/attendance/exports';
+
+  Future<Map<String, dynamic>> previewBulkExport(Map<String, Object?> values) =>
+      _api.post('$_exports/preview',
+          data: values, operation: 'attendance.exports.preview');
+
+  Future<Map<String, dynamic>> enqueueBulkExport(Map<String, Object?> values) =>
+      _api.post(_exports,
+          data: values, operation: 'attendance.exports.enqueue');
+
+  Future<Map<String, dynamic>> bulkExportStatus(String jobId) => _api.get(
+        '$_exports/${Uri.encodeComponent(jobId)}',
+        operation: 'attendance.exports.status',
+      );
+
+  Future<List<int>> downloadBulkExport(String jobId) => _api.downloadBytes(
+        path: '$_exports/${Uri.encodeComponent(jobId)}/download',
+        operation: 'attendance.exports.download',
+      );
+
   Future<Map<String, dynamic>> setRecordActivation(
           String recordId, bool isActive,
           {String? reason}) =>

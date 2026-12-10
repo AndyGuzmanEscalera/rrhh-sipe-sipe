@@ -312,7 +312,15 @@ class ServerAttendanceDay {
             _rows(j['suggestions']).map(ServerAttendanceSuggestion.fromJson)),
         pending = List.unmodifiable(_strings(j['pending_configuration'])),
         exitAuthorizations = _exitAuthorizations(j),
-        justificationObservation = j['justification_observation'] as String?;
+        justificationObservation = j['justification_observation'] as String?,
+        markJustificationObservation =
+            j['mark_justification_observation'] as String?,
+        biometricJustifiedKinds = List.unmodifiable(
+            _rows(j['events'])
+                .where((event) => event['biometric_justified'] == true)
+                .map((event) =>
+                    ((event['expected'] as Map?)?['kind'] as String?) ?? '')
+                .where((kind) => kind.isNotEmpty));
 
   static List<ServerExitAuthorization> _exitAuthorizations(AttendanceJson j) {
     final rows = _rows(j['exit_authorizations']);
@@ -365,6 +373,11 @@ class ServerAttendanceDay {
   final List<String> pending;
   final List<ServerExitAuthorization> exitAuthorizations;
   final String? justificationObservation;
+  final String? markJustificationObservation;
+  final List<String> biometricJustifiedKinds;
+
+  bool isBiometricJustifiedKind(String kind) =>
+      biometricJustifiedKinds.contains(kind);
 
   ServerExitAuthorization? get exitAuthorization =>
       exitAuthorizations.isEmpty ? null : exitAuthorizations.last;
@@ -429,6 +442,8 @@ class SpecialSchedule {
         date = DateTime.parse(j['date'] as String),
         reason = j['reason'] as String,
         shiftType = j['shift_type'] as String,
+        shiftIds = List.unmodifiable(_strings(j['shift_ids'])),
+        shiftScopeLabel = _shiftScopeLabel(j),
         entryTime = j['entry_time'] as String,
         exitTime = j['exit_time'] as String,
         secondEntryTime = j['second_entry_time'] as String?,
@@ -446,6 +461,8 @@ class SpecialSchedule {
   final DateTime date;
   final String reason;
   final String shiftType;
+  final List<String> shiftIds;
+  final String shiftScopeLabel;
   final String entryTime;
   final String exitTime;
   final String? secondEntryTime;
@@ -457,6 +474,14 @@ class SpecialSchedule {
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  static String _shiftScopeLabel(AttendanceJson json) {
+    final explicit = json['shift_scope_label'] as String?;
+    if (explicit != null && explicit.trim().isNotEmpty) return explicit.trim();
+    final ids = _strings(json['shift_ids']);
+    if (ids.isEmpty) return 'Todos los turnos';
+    return ids.length == 1 ? '1 turno' : '${ids.length} turnos';
+  }
 
   bool get isSplit => shiftType == 'split';
 
@@ -481,4 +506,156 @@ class SpecialScheduleAudit {
   final String? actorUserId;
   final Map<String, dynamic> detail;
   final DateTime? createdAt;
+}
+
+/// Papeleta de salida en el listado administrativo global.
+class AdminExitSlip {
+  AdminExitSlip.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        employeeId = j['employee_id'] as String,
+        employeeName = j['employee_name'] as String?,
+        employeeCi = j['employee_ci'] as String?,
+        contractType = j['contract_type'] as String?,
+        attendanceDate = j['attendance_date'] == null
+            ? null
+            : DateTime.parse(j['attendance_date'] as String),
+        authorizedFrom = DateTime.parse(j['authorized_from'] as String),
+        authorizedTo = DateTime.parse(j['authorized_to'] as String),
+        reason = j['reason'] as String,
+        reasonCode = j['reason_code'] as String?,
+        modality = j['modality'] as String? ?? 'hours',
+        detail = j['detail'] as String?,
+        sheetNumber = j['sheet_number'] as String?,
+        isActive = j['is_active'] as bool? ?? true,
+        observation = j['observation'] as String? ?? '';
+
+  final String id;
+  final String employeeId;
+  final String? employeeName;
+  final String? employeeCi;
+  final String? contractType;
+  final DateTime? attendanceDate;
+  final DateTime authorizedFrom;
+  final DateTime authorizedTo;
+  final String reason;
+  final String? reasonCode;
+  final String modality;
+  final String? detail;
+  final String? sheetNumber;
+  final bool isActive;
+  final String observation;
+}
+
+/// Justificativo de marcación biométrica (mantenimiento).
+class MarkJustification {
+  MarkJustification.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        startsAt = DateTime.parse(j['starts_at'] as String),
+        endsAt = DateTime.parse(j['ends_at'] as String),
+        reason = j['reason'] as String,
+        scopeType = j['scope_type'] as String,
+        shiftIds = List.unmodifiable(_strings(j['shift_ids'])),
+        employeeIds = List.unmodifiable(_strings(j['employee_ids'])),
+        isActive = j['is_active'] as bool? ?? true,
+        createdAt = _date(j['created_at']),
+        updatedAt = _date(j['updated_at']),
+        voidedAt = _date(j['voided_at']);
+
+  final String id;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final String reason;
+  final String scopeType;
+  final List<String> shiftIds;
+  final List<String> employeeIds;
+  final bool isActive;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? voidedAt;
+
+  String get scopeLabel => switch (scopeType) {
+        'all_active' => 'Todos los funcionarios activos',
+        'shifts' => 'Por turnos',
+        'employees' => 'Por funcionarios',
+        _ => scopeType,
+      };
+}
+
+class MarkJustificationAudit {
+  MarkJustificationAudit.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        action = j['action'] as String,
+        actorUserId = j['actor_user_id_external'] as String?,
+        detail = Map.unmodifiable(
+            Map<String, dynamic>.from((j['detail'] as Map?) ?? const {})),
+        createdAt = _date(j['created_at']);
+
+  final String id;
+  final String action;
+  final String? actorUserId;
+  final Map<String, dynamic> detail;
+  final DateTime? createdAt;
+}
+
+class BulkExportContractStat {
+  BulkExportContractStat.fromJson(AttendanceJson j)
+      : contractType = j['contract_type'] as String,
+        count = (j['count'] as num?)?.toInt() ?? 0;
+
+  final String contractType;
+  final int count;
+}
+
+class BulkExportPreview {
+  BulkExportPreview.fromJson(AttendanceJson j)
+      : dateFrom = DateTime.parse(j['date_from'] as String),
+        dateTo = DateTime.parse(j['date_to'] as String),
+        totalEmployees = (j['total_employees'] as num?)?.toInt() ?? 0,
+        contracts = List.unmodifiable(
+            _rows(j['contracts']).map(BulkExportContractStat.fromJson));
+
+  final DateTime dateFrom;
+  final DateTime dateTo;
+  final int totalEmployees;
+  final List<BulkExportContractStat> contracts;
+}
+
+class BulkExportJob {
+  BulkExportJob.fromJson(AttendanceJson j)
+      : id = j['id'] as String,
+        status = j['status'] as String,
+        dateFrom = DateTime.parse(j['date_from'] as String),
+        dateTo = DateTime.parse(j['date_to'] as String),
+        contractFilters = List.unmodifiable(_strings(j['contract_filters'])),
+        totalEmployees = (j['total_employees'] as num?)?.toInt() ?? 0,
+        processedCount = (j['processed_count'] as num?)?.toInt() ?? 0,
+        generatedCount = (j['generated_count'] as num?)?.toInt() ?? 0,
+        skippedCount = (j['skipped_count'] as num?)?.toInt() ?? 0,
+        errorCount = (j['error_count'] as num?)?.toInt() ?? 0,
+        incidents = List.unmodifiable(_rows(j['incidents'])),
+        errorMessage = j['error_message'] as String?,
+        createdAt = _date(j['created_at']),
+        startedAt = _date(j['started_at']),
+        finishedAt = _date(j['finished_at']),
+        expiresAt = _date(j['expires_at']);
+
+  final String id;
+  final String status;
+  final DateTime dateFrom;
+  final DateTime dateTo;
+  final List<String> contractFilters;
+  final int totalEmployees;
+  final int processedCount;
+  final int generatedCount;
+  final int skippedCount;
+  final int errorCount;
+  final List<AttendanceJson> incidents;
+  final String? errorMessage;
+  final DateTime? createdAt;
+  final DateTime? startedAt;
+  final DateTime? finishedAt;
+  final DateTime? expiresAt;
+
+  bool get isActive => status == 'queued' || status == 'running';
+  bool get isCompleted => status == 'completed';
 }

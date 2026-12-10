@@ -84,7 +84,11 @@ class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
 
   Future<void> _openForm(BuildContext context, SpecialSchedulesCubit cubit,
       [SpecialSchedule? current]) async {
-    final saved = await showSpecialScheduleForm(context, current: current);
+    final saved = await showSpecialScheduleForm(
+      context,
+      current: current,
+      shifts: cubit.state.shifts,
+    );
     if (saved != null) {
       await cubit.save(
         current: current,
@@ -97,6 +101,7 @@ class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
         secondExitTime: saved.secondExitTime,
         entryTolerance: saved.entryTolerance,
         secondEntryTolerance: saved.secondEntryTolerance,
+        shiftIds: saved.shiftIds,
       );
     }
   }
@@ -302,6 +307,8 @@ class _ScheduleRow extends StatelessWidget {
             label: schedule.isActive ? 'Activa' : 'Inactiva',
             color: schedule.isActive ? UiColors.success : UiColors.textMuted,
           ),
+          const SizedBox(width: 8),
+          _Tag(label: schedule.shiftScopeLabel, color: UiColors.primary),
         ]),
         const SizedBox(height: 6),
         Text(schedule.scheduleLabel,

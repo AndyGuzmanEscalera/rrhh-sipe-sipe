@@ -4,16 +4,51 @@ import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 
+import '../../../shared/widgets/employee_directory_field.dart';
 import '../models/exit_slip_reasons.dart';
 
 Future<bool?> showAddExitSlipSheetDialog(
   BuildContext context, {
-  required AttendanceEmployee employee,
+  AttendanceEmployee? employee,
   ServerExitAuthorization? existing,
+  AdminExitSlip? adminExisting,
+  bool adminMode = false,
 }) =>
     showDialog<bool>(
       context: context,
-      builder: (_) => _ExitSlipFormDialog(employee: employee, existing: existing),
+      builder: (_) => _ExitSlipFormDialog(
+        employee: employee ??
+            (adminExisting == null
+                ? null
+                : AttendanceEmployee.fromJson({
+                    'id': adminExisting.employeeId,
+                    'full_name':
+                        adminExisting.employeeName ?? adminExisting.employeeId,
+                    'document_number': adminExisting.employeeCi,
+                    'contract_type_name': adminExisting.contractType,
+                    'is_active': true,
+                  })),
+        existing: existing ??
+            (adminExisting == null
+                ? null
+                : ServerExitAuthorization.fromJson({
+                    'id': adminExisting.id,
+                    'authorized_from':
+                        adminExisting.authorizedFrom.toIso8601String(),
+                    'authorized_to':
+                        adminExisting.authorizedTo.toIso8601String(),
+                    'reason': adminExisting.reason,
+                    'reason_code': adminExisting.reasonCode,
+                    'modality': adminExisting.modality,
+                    'detail': adminExisting.detail,
+                    'sheet_number': adminExisting.sheetNumber,
+                    'is_active': adminExisting.isActive,
+                    'observation': adminExisting.observation,
+                  })),
+        adminMode: adminMode,
+        adminAuthorizationId: adminExisting?.id,
+        adminEmployeeId: adminExisting?.employeeId,
+      ),
     );
 
 Future<bool?> showExitSlipHistoryDialog(
@@ -28,9 +63,18 @@ Future<bool?> showExitSlipHistoryDialog(
     );
 
 class _ExitSlipFormDialog extends StatefulWidget {
-  const _ExitSlipFormDialog({required this.employee, this.existing});
-  final AttendanceEmployee employee;
+  const _ExitSlipFormDialog({
+    this.employee,
+    this.existing,
+    this.adminMode = false,
+    this.adminAuthorizationId,
+    this.adminEmployeeId,
+  });
+  final AttendanceEmployee? employee;
   final ServerExitAuthorization? existing;
+  final bool adminMode;
+  final String? adminAuthorizationId;
+  final String? adminEmployeeId;
 
   @override
   State<_ExitSlipFormDialog> createState() => _ExitSlipFormDialogState();
@@ -39,6 +83,7 @@ class _ExitSlipFormDialog extends StatefulWidget {
 class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
   final _form = GlobalKey<FormState>();
   final _detail = TextEditingController();
+  AttendanceEmployee? _employee;
   late DateTime _startDate;
   late DateTime _endDate;
   late TimeOfDay _startTime;
@@ -51,6 +96,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
   @override
   void initState() {
     super.initState();
+    _employee = widget.employee;
     final existing = widget.existing;
     final now = DateTime.now();
     _startDate = existing?.authorizedFrom ?? DateTime(now.year, now.month, now.day);
@@ -116,19 +162,36 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final employee = _employee;
+    if (employee == null) {
+      setState(() => _error = 'Seleccione un funcionario.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
     });
-    final result = await sl<AttendanceRepository>().saveExitSlip(
-      widget.employee.id,
-      authorizedFrom: _from,
-      authorizedTo: _to,
-      reasonCode: _reasonCode,
-      modality: _modality,
-      detail: _detail.text.trim(),
-      authorizationId: widget.existing?.id,
-    );
+    final repo = sl<AttendanceRepository>();
+    final result = widget.adminMode
+        ? await repo.saveAdminExitSlip(
+            employeeId: employee.id,
+            authorizedFrom: _from,
+            authorizedTo: _to,
+            reasonCode: _reasonCode,
+            modality: _modality,
+            detail: _detail.text.trim(),
+            authorizationId:
+                widget.adminAuthorizationId ?? widget.existing?.id,
+          )
+        : await repo.saveExitSlip(
+            employee.id,
+            authorizedFrom: _from,
+            authorizedTo: _to,
+            reasonCode: _reasonCode,
+            modality: _modality,
+            detail: _detail.text.trim(),
+            authorizationId: widget.existing?.id,
+          );
     if (!mounted) return;
     result.when(
       ok: (_) => Navigator.pop(context, true),
@@ -154,11 +217,23 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.employee.name,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-              if (widget.employee.document?.isNotEmpty == true)
-                Text('CI ${widget.employee.document}',
-                    style: const TextStyle(fontSize: 12, color: UiColors.textSecondary)),
+              if (widget.adminMode && widget.adminEmployeeId == null)
+                EmployeeDirectoryField(
+                  enabled: !_saving,
+                  onSelected: (value) => setState(() {
+                    _employee =
+                        value == null ? null : attendanceEmployeeFromAdmin(value);
+                  }),
+                )
+              else if (_employee != null) ...[
+                Text(_employee!.name,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 14)),
+                if (_employee!.document?.isNotEmpty == true)
+                  Text('CI ${_employee!.document}',
+                      style: const TextStyle(
+                          fontSize: 12, color: UiColors.textSecondary)),
+              ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: _reasonCode,

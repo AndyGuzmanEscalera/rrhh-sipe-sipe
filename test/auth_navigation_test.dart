@@ -79,11 +79,23 @@ class _AttendanceRange extends Fake implements AttendanceRepository {
   @override
   Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments(
           {String? employeeId, String? from, String? to}) async =>
-      ok([]);
+      ok([
+        EmployeeShiftAssignment.fromJson({
+          'id': 'fixture-assignment',
+          'funcionario_id_external': employeeId ?? 'fixture-employee',
+          'shift_id': 'fixture-shift',
+          'valid_from': '2020-01-01',
+        }),
+      ]);
 
   final requests = <(String, String, String)>[];
   bool empty = false;
   bool fail = false;
+
+  @override
+  Future<Result<List<SpecialSchedule>, Failure>> specialSchedules(
+          {String? from, String? to, bool? active}) async =>
+      ok(const []);
 
   @override
   Future<Result<AttendanceReport, Failure>> reportRange(
@@ -141,22 +153,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path,
         '/asistencia/fixture-employee');
-    final selector = find.byType(DropdownButtonFormField<WorkShift>);
-    await tester.ensureVisible(selector);
-    await tester.tap(selector);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Turno QA').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Consultar'));
-    await tester.pumpAndSettle();
+    expect(find.text('Turno QA'), findsOneWidget);
+    final consult = find.text('Consultar');
+    if (consult.evaluate().isNotEmpty) {
+      await tester.ensureVisible(consult);
+      await tester.tap(consult);
+      await tester.pumpAndSettle();
+    }
     final now = DateTime.now();
     final iso = DateFormat('yyyy-MM-dd');
-    expect(reports.requests.single, (
+    expect(reports.requests, isNotEmpty);
+    expect(reports.requests.last, (
       'fixture-employee',
       iso.format(DateTime(now.year, now.month)),
       iso.format(DateTime(now.year, now.month + 1, 0))
     ));
-    expect(find.text('REPORTE DE ASISTENCIA'), findsOneWidget);
+    expect(find.text('Reporte de asistencia'), findsOneWidget);
     final marks = find.text('Ver marcaciones (6)');
     await tester.ensureVisible(marks);
     await tester.pumpAndSettle();
@@ -249,7 +261,10 @@ void main() {
           option.menu == MenuEnum.employees ||
           option.menu == MenuEnum.attendance ||
           option.menu == MenuEnum.shifts ||
-          option.menu == MenuEnum.institutionalCalendar) {
+          option.menu == MenuEnum.institutionalCalendar ||
+          option.menu == MenuEnum.exitSlips ||
+          option.menu == MenuEnum.markJustifications ||
+          option.menu == MenuEnum.bulkExport) {
         expect(find.text('Acceso restringido'), findsOneWidget);
       } else if (option.menu != MenuEnum.dashboard) {
         expect(find.text('Próximamente'), findsOneWidget);

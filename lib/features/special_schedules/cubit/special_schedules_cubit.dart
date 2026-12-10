@@ -16,6 +16,12 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     if (_initialized) return;
     _initialized = true;
     emit(state.copyWith(loading: true));
+    final shifts = await _repository.workShifts();
+    shifts.when(
+      ok: (rows) => emit(state.copyWith(
+          shifts: rows.where((shift) => shift.active).toList())),
+      err: (_) {},
+    );
     await load();
     if (!isClosed) emit(state.copyWith(loading: false));
   }
@@ -61,6 +67,7 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     String? secondExitTime,
     required int entryTolerance,
     required int secondEntryTolerance,
+    List<String> shiftIds = const [],
   }) async {
     if (state.saving) return false;
     final values = <String, Object?>{
@@ -73,6 +80,7 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
       'second_exit_time': split ? secondExitTime : null,
       'entry_tolerance': entryTolerance,
       'second_entry_tolerance': split ? secondEntryTolerance : 0,
+      'shift_ids': shiftIds,
       'is_active': current?.isActive ?? true,
     };
     emit(state.copyWith(saving: true, error: '', notice: ''));

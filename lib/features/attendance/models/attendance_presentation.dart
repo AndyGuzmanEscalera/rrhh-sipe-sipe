@@ -50,10 +50,27 @@ bool attendanceShowDayPending(ServerAttendanceDay day, String key) {
 List<String> attendanceReportPendingKeys(List<String> pending) =>
     List<String>.unmodifiable(pending);
 
+String attendanceEvaluatedMark(
+  ServerAttendanceDay day,
+  DateTime? stamp,
+  String eventKind,
+) {
+  final justified = day.isBiometricJustifiedKind(eventKind);
+  if (stamp == null) {
+    return justified ? 'Justif. biom.' : '—';
+  }
+  final base = attendanceTime(stamp,
+      seconds: false);
+  if (!justified) return base;
+  return '$base · justif.';
+}
+
 String attendanceObservations(ServerAttendanceDay day) {
   final exitSheet = day.justificationObservation?.trim();
+  final markJust = day.markJustificationObservation?.trim();
   final messages = {
     if (exitSheet != null && exitSheet.isNotEmpty) exitSheet,
+    if (markJust != null && markJust.isNotEmpty) markJust,
     for (final incident in day.incidents) incident.description,
     for (final suggestion in day.suggestions) suggestion.description,
     for (final pending in day.pending)

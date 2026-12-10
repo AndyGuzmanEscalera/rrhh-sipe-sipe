@@ -3,6 +3,9 @@ import 'package:rrhh_sipe_sipe/features/home/side_menu/helpers/menu_options.dart
 import 'package:rrhh_sipe_sipe/features/biometric_import/cubit/biometric_import_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/attendance/cubit/attendance_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/special_schedules/cubit/special_schedules_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/exit_slips/cubit/exit_slips_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/mark_justifications/cubit/mark_justifications_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/bulk_export/cubit/bulk_export_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/core/presentation/screens/error_screen.dart';
@@ -144,6 +147,9 @@ class _ProtectedHomePageState extends State<_ProtectedHomePage> {
         BlocProvider(create: (_) => sl<BiometricImportCubit>()),
         BlocProvider(create: (_) => sl<AttendanceCubit>()),
         BlocProvider(create: (_) => sl<SpecialSchedulesCubit>()),
+        BlocProvider(create: (_) => sl<ExitSlipsCubit>()),
+        BlocProvider(create: (_) => sl<MarkJustificationsCubit>()),
+        BlocProvider(create: (_) => sl<BulkExportCubit>()),
       ],
       child: MainScreenPage(attendanceEmployeeId: widget.employeeId),
     );

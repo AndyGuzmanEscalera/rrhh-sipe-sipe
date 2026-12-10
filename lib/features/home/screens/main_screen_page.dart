@@ -8,6 +8,9 @@ import 'package:rrhh_sipe_sipe/features/reports/views/reports_page.dart';
 import 'package:rrhh_sipe_sipe/features/settings/views/settings_page.dart';
 import 'package:rrhh_sipe_sipe/features/dashboard/views/dashboard_page.dart';
 import 'package:rrhh_sipe_sipe/features/special_schedules/views/special_schedules_page.dart';
+import 'package:rrhh_sipe_sipe/features/exit_slips/views/exit_slips_page.dart';
+import 'package:rrhh_sipe_sipe/features/mark_justifications/views/mark_justifications_page.dart';
+import 'package:rrhh_sipe_sipe/features/bulk_export/views/bulk_export_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
@@ -180,5 +183,8 @@ class _ContentArea extends StatelessWidget {
         MenuEnum.settings => const SettingsPage(),
         MenuEnum.shifts => const ShiftsPage(),
         MenuEnum.institutionalCalendar => const SpecialSchedulesPage(),
+        MenuEnum.exitSlips => const ExitSlipsPage(),
+        MenuEnum.markJustifications => const MarkJustificationsPage(),
+        MenuEnum.bulkExport => const BulkExportPage(),
       };
 }

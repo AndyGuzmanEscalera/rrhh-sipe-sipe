@@ -288,4 +288,169 @@ class AttendanceRepository {
           'setRecordActivation',
           () async =>
               _api.setRecordActivation(recordId, isActive, reason: reason));
+
+  Future<Result<AdminPage<AdminExitSlip>, Failure>> listAdminExitSlips({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String? reasonCode,
+    String? contractType,
+    bool? isActive,
+    bool includeVoided = false,
+  }) =>
+      _read('listAdminExitSlips', () async {
+        final json = await _api.listAdminExitAuthorizations(
+          page: page,
+          pageSize: pageSize,
+          search: search,
+          dateFrom: dateFrom == null ? null : _dateOnly(dateFrom),
+          dateTo: dateTo == null ? null : _dateOnly(dateTo),
+          reasonCode: reasonCode,
+          contractType: contractType,
+          isActive: isActive,
+          includeVoided: includeVoided,
+        );
+        final items = (json['items'] as List? ?? const [])
+            .map((row) =>
+                AdminExitSlip.fromJson(Map<String, dynamic>.from(row as Map)))
+            .toList();
+        return AdminPage(
+          items: items,
+          page: json['page'] as int? ?? page,
+          pageSize: json['page_size'] as int? ?? pageSize,
+          total: json['total'] as int? ?? items.length,
+          totalPages: json['total_pages'] as int? ?? 1,
+        );
+      });
+
+  Future<Result<void, Failure>> saveAdminExitSlip({
+    required String employeeId,
+    required DateTime authorizedFrom,
+    required DateTime authorizedTo,
+    required String reasonCode,
+    required String modality,
+    String? sheetNumber,
+    String? detail,
+    String? authorizationId,
+  }) =>
+      _read('saveAdminExitSlip', () async {
+        await _api.saveAdminExitAuthorization({
+          if (authorizationId != null) 'id': authorizationId,
+          'employee_id': employeeId,
+          'authorized_from': _moment(authorizedFrom),
+          'authorized_to': _moment(authorizedTo),
+          'reason_code': reasonCode,
+          'modality': modality,
+          if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
+            'sheet_number': sheetNumber.trim(),
+          if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+        });
+      });
+
+  Future<Result<void, Failure>> voidAdminExitSlip(String authorizationId) =>
+      _read('voidAdminExitSlip', () async {
+        await _api.voidAdminExitAuthorization(authorizationId);
+      });
+
+  Future<Result<List<MarkJustification>, Failure>> listMarkJustifications({
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    bool? active,
+    int page = 1,
+    int pageSize = 50,
+  }) =>
+      _read('listMarkJustifications', () async {
+        final rows = await _api.listMarkJustifications(
+          dateFrom: dateFrom == null ? null : _dateOnly(dateFrom),
+          dateTo: dateTo == null ? null : _dateOnly(dateTo),
+          active: active,
+          page: page,
+          pageSize: pageSize,
+        );
+        return List.unmodifiable(
+            rows.map((row) => MarkJustification.fromJson(row)));
+      });
+
+  Future<Result<MarkJustification, Failure>> getMarkJustification(String id) =>
+      _read('getMarkJustification',
+          () async => MarkJustification.fromJson(await _api.getMarkJustification(id)));
+
+  Future<Result<MarkJustification, Failure>> saveMarkJustification({
+    String? id,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String reason,
+    required String scopeType,
+    List<String> shiftIds = const [],
+    List<String> employeeIds = const [],
+    bool isActive = true,
+  }) =>
+      _read('saveMarkJustification', () async {
+        final values = <String, Object?>{
+          'starts_at': _moment(startsAt),
+          'ends_at': _moment(endsAt),
+          'reason': reason.trim(),
+          'scope_type': scopeType,
+          'shift_ids': shiftIds,
+          'employee_ids': employeeIds,
+          'is_active': isActive,
+        };
+        final json = id == null
+            ? await _api.createMarkJustification(values)
+            : await _api.updateMarkJustification(id, values);
+        return MarkJustification.fromJson(json);
+      });
+
+  Future<Result<MarkJustification, Failure>> voidMarkJustification(String id) =>
+      _read('voidMarkJustification',
+          () async => MarkJustification.fromJson(await _api.voidMarkJustification(id)));
+
+  Future<Result<List<MarkJustificationAudit>, Failure>> markJustificationHistory(
+          String id) =>
+      _read('markJustificationHistory', () async {
+        final rows = await _api.markJustificationHistory(id);
+        return List.unmodifiable(
+            rows.map((row) => MarkJustificationAudit.fromJson(row)));
+      });
+
+  Future<Result<BulkExportPreview, Failure>> previewBulkExport({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+    List<String> contractFilters = const [],
+  }) =>
+      _read('previewBulkExport', () async {
+        return BulkExportPreview.fromJson(await _api.previewBulkExport({
+          'date_from': _dateOnly(dateFrom),
+          'date_to': _dateOnly(dateTo),
+          'contract_filters': contractFilters,
+          'employees': const <Object?>[],
+        }));
+      });
+
+  Future<Result<BulkExportJob, Failure>> startBulkExport({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+    List<String> contractFilters = const [],
+  }) =>
+      _read('startBulkExport', () async {
+        return BulkExportJob.fromJson(await _api.enqueueBulkExport({
+          'date_from': _dateOnly(dateFrom),
+          'date_to': _dateOnly(dateTo),
+          'contract_filters': contractFilters,
+          'employees': const <Object?>[],
+        }));
+      });
+
+  Future<Result<BulkExportJob, Failure>> bulkExportStatus(String jobId) =>
+      _read('bulkExportStatus',
+          () async => BulkExportJob.fromJson(await _api.bulkExportStatus(jobId)));
+
+  Future<Result<List<int>, Failure>> downloadBulkExport(String jobId) =>
+      _read('downloadBulkExport',
+          () async => _api.downloadBulkExport(jobId));
+
+  static String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

@@ -314,14 +314,18 @@ pw.Widget _field(String label, String value) => pw.Padding(
 List<dynamic> _attendanceRow(ServerAttendanceDay day, bool singleShift) {
   final times = singleShift
       ? [
-          _markTime(day.morningEntry ?? day.afternoonEntry, day.date),
-          _markTime(day.finalExit ?? day.morningExit, day.date),
+          _markTime(
+              day.morningEntry ?? day.afternoonEntry,
+              day.date,
+              'morning_entry',
+              day),
+          _markTime(day.finalExit ?? day.morningExit, day.date, 'final_exit', day),
         ]
       : [
-          _markTime(day.morningEntry, day.date),
-          _markTime(day.morningExit, day.date),
-          _markTime(day.afternoonEntry, day.date),
-          _markTime(day.finalExit, day.date),
+          _markTime(day.morningEntry, day.date, 'morning_entry', day),
+          _markTime(day.morningExit, day.date, 'morning_exit', day),
+          _markTime(day.afternoonEntry, day.date, 'afternoon_entry', day),
+          _markTime(day.finalExit, day.date, 'final_exit', day),
         ];
   final observation = _asciiObservation(attendancePdfObservations(day))
       .replaceAll(' | ', '\n');
@@ -344,12 +348,16 @@ List<dynamic> _attendanceRow(ServerAttendanceDay day, bool singleShift) {
   ];
 }
 
-String _markTime(DateTime? stamp, DateTime day) {
-  if (stamp == null) return '-';
+String _markTime(
+    DateTime? stamp, DateTime day, String kind, ServerAttendanceDay evaluation) {
+  if (stamp == null) {
+    return evaluation.isBiometricJustifiedKind(kind) ? 'Justif.' : '-';
+  }
   final sameDay = stamp.year == day.year &&
       stamp.month == day.month &&
       stamp.day == day.day;
-  return DateFormat(sameDay ? 'HH:mm' : 'dd/MM HH:mm').format(stamp);
+  final text = DateFormat(sameDay ? 'HH:mm' : 'dd/MM HH:mm').format(stamp);
+  return evaluation.isBiometricJustifiedKind(kind) ? '$text*' : text;
 }
 
 String _pdfMinutes(double? value) => _printable(attendanceMinutes(value));

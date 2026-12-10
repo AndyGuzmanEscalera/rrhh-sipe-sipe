@@ -11,6 +11,9 @@ class Routes {
   static const settings = '/configuracion';
   static const shifts = '/turnos';
   static const institutionalCalendar = '/calendario-institucional';
+  static const exitSlips = '/hojas-salida';
+  static const markJustifications = '/justificativos';
+  static const bulkExport = '/exportacion-masiva';
   static String attendanceEmployee(String id) =>
       '$attendance/${Uri.encodeComponent(id)}';
 
@@ -26,5 +29,8 @@ class Routes {
     settings,
     shifts,
     institutionalCalendar,
+    exitSlips,
+    markJustifications,
+    bulkExport,
   };
 }

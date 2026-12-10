@@ -17,6 +17,9 @@ class MenuOption {
         MenuEnum.settings => Routes.settings,
         MenuEnum.shifts => Routes.shifts,
         MenuEnum.institutionalCalendar => Routes.institutionalCalendar,
+        MenuEnum.exitSlips => Routes.exitSlips,
+        MenuEnum.markJustifications => Routes.markJustifications,
+        MenuEnum.bulkExport => Routes.bulkExport,
       };
 }
 
@@ -32,4 +35,10 @@ const menuOptions = [
   MenuOption('Turnos', MenuEnum.shifts, Icons.schedule_outlined),
   MenuOption('Calendario institucional', MenuEnum.institutionalCalendar,
       Icons.event_note_outlined),
+  MenuOption('Hojas de salida', MenuEnum.exitSlips,
+      Icons.receipt_long_outlined),
+  MenuOption('Justificativos de marcación', MenuEnum.markJustifications,
+      Icons.verified_outlined),
+  MenuOption('Exportación masiva', MenuEnum.bulkExport,
+      Icons.archive_outlined),
 ];

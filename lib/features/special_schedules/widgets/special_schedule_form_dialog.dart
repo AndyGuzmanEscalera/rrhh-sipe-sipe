@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
+import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import '../../../shared/widgets/form/schedule_time_field.dart';
 
 /// Datos capturados en el diálogo de jornada institucional.
@@ -15,6 +16,7 @@ class SpecialScheduleFormData {
     this.secondExitTime,
     required this.entryTolerance,
     required this.secondEntryTolerance,
+    this.shiftIds = const [],
   });
 
   final DateTime date;
@@ -26,6 +28,7 @@ class SpecialScheduleFormData {
   final String? secondExitTime;
   final int entryTolerance;
   final int secondEntryTolerance;
+  final List<String> shiftIds;
 }
 
 /// Abre el diálogo de alta/edición de una jornada institucional.
@@ -33,16 +36,19 @@ class SpecialScheduleFormData {
 Future<SpecialScheduleFormData?> showSpecialScheduleForm(
   BuildContext context, {
   SpecialSchedule? current,
+  List<WorkShift> shifts = const [],
 }) =>
     showDialog<SpecialScheduleFormData>(
       context: context,
-      builder: (context) => SpecialScheduleFormDialog(current: current),
+      builder: (context) =>
+          SpecialScheduleFormDialog(current: current, shifts: shifts),
     );
 
 class SpecialScheduleFormDialog extends StatefulWidget {
-  const SpecialScheduleFormDialog({this.current, super.key});
+  const SpecialScheduleFormDialog({this.current, this.shifts = const [], super.key});
 
   final SpecialSchedule? current;
+  final List<WorkShift> shifts;
 
   @override
   State<SpecialScheduleFormDialog> createState() =>
@@ -60,6 +66,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
   late TextEditingController _entryTolerance;
   late TextEditingController _secondEntryTolerance;
   bool _split = false;
+  final _shiftIds = <String>{};
 
   @override
   void initState() {
@@ -78,6 +85,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
     _secondEntryTolerance =
         TextEditingController(text: '${current?.secondEntryTolerance ?? 0}');
     _split = current?.isSplit ?? false;
+    _shiftIds.addAll(current?.shiftIds ?? const []);
   }
 
   @override
@@ -140,6 +148,7 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
         entryTolerance: int.parse(_entryTolerance.text),
         secondEntryTolerance:
             _split ? int.parse(_secondEntryTolerance.text) : 0,
+        shiftIds: _shiftIds.toList(),
       ),
     );
   }
@@ -206,6 +215,38 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
                   onSelectionChanged: (values) =>
                       setState(() => _split = values.first),
                 ),
+                if (widget.shifts.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  const Text('Ámbito por turno',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(
+                    _shiftIds.isEmpty
+                        ? 'Sin selección: aplica a todos los turnos.'
+                        : 'Solo aplica a los turnos seleccionados.',
+                    style: const TextStyle(
+                        fontSize: 12, color: UiColors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final shift in widget.shifts)
+                        FilterChip(
+                          label: Text(shift.name),
+                          selected: _shiftIds.contains(shift.id),
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              _shiftIds.add(shift.id);
+                            } else {
+                              _shiftIds.remove(shift.id);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(

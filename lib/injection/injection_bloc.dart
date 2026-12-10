@@ -11,6 +11,9 @@ import '../features/biometric_import/data/biometric_file_picker.dart';
 import '../features/attendance/cubit/attendance_cubit.dart';
 import '../features/attendance/cubit/attendance_report_cubit.dart';
 import '../features/special_schedules/cubit/special_schedules_cubit.dart';
+import '../features/exit_slips/cubit/exit_slips_cubit.dart';
+import '../features/mark_justifications/cubit/mark_justifications_cubit.dart';
+import '../features/bulk_export/cubit/bulk_export_cubit.dart';
 
 final getIt = GetIt.instance;
 
@@ -21,6 +24,12 @@ void registerCubits() {
       () => AttendanceReportCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<SpecialSchedulesCubit>(
       () => SpecialSchedulesCubit(getIt<AttendanceRepository>()));
+  getIt.registerFactory<ExitSlipsCubit>(
+      () => ExitSlipsCubit(getIt<AttendanceRepository>()));
+  getIt.registerFactory<MarkJustificationsCubit>(
+      () => MarkJustificationsCubit(getIt<AttendanceRepository>()));
+  getIt.registerFactory<BulkExportCubit>(
+      () => BulkExportCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<EmployeesCubit>(() => EmployeesCubit(
         getIt<EmployeesAdminRepository>(),
         attendanceRepository: getIt<AttendanceRepository>(),

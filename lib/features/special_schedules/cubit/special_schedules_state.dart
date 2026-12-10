@@ -12,9 +12,11 @@ class SpecialSchedulesState extends Equatable {
     this.saving = false,
     this.error = '',
     this.notice = '',
+    this.shifts = const [],
   });
 
   final List<SpecialSchedule> schedules;
+  final List<WorkShift> shifts;
   final List<SpecialScheduleAudit> history;
   final String? historyFor;
   final DateTime? from;
@@ -37,9 +39,11 @@ class SpecialSchedulesState extends Equatable {
     bool? saving,
     String? error,
     String? notice,
+    List<WorkShift>? shifts,
   }) =>
       SpecialSchedulesState(
         schedules: schedules ?? this.schedules,
+        shifts: shifts ?? this.shifts,
         history: history ?? this.history,
         historyFor: clearHistoryFor ? null : historyFor ?? this.historyFor,
         from: from ?? this.from,
@@ -63,5 +67,6 @@ class SpecialSchedulesState extends Equatable {
         saving,
         error,
         notice,
+        shifts,
       ];
 }

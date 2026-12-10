@@ -6,7 +6,7 @@
 |------------|--------|
 | Frontend visible | **Versión 1.0.21** |
 | Frontend `pubspec` | `1.0.21+1` |
-| Frontend SHA | *(commit de esta entrega)* |
+| Frontend SHA | `9fdbea399186d1f414b627237d2b4c0c2e3ecc33` |
 | Backend release | `qa-6c619f7276b9` (sin cambio de runtime) |
 | Deploy SHA | `e15bb8bda5c93f32157fdb82224600a41be54b65` |
 | Alembic | `0012_rrhh_delivery_2_5` |

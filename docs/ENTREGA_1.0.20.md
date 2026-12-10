@@ -8,7 +8,7 @@ Actualizar esta tabla tras `git push` (los SHAs finales son los de `origin`).
 |-------------|------|-----|--------|
 | API (`rrhh-sipe-sipe-api`) | `develop` | `d088a7db507c45709ebbbd749da210691219abee` | Endpoint agregado Dashboard |
 | Frontend (`rrhh-sipe-sipe`) | `main` | `232608d3d27943647fe61ab5c2d35cd245d4da41` | `pubspec.yaml` **1.0.20+1** |
-| Deploy (`rrh-sipesipe-deploy`) | `main` | *(commit de promote)* | **Release** `qa-d088a7db507c` |
+| Deploy (`rrh-sipesipe-deploy`) | `main` | `58e8207850cddac24ae5060d166dd4027ca983c4` | **Release** `qa-d088a7db507c` |
 
 **Head Alembic:** `0012_rrhh_delivery_2_5` (sin migración nueva; solo consultas agregadas).
 

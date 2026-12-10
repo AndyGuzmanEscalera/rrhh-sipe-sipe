@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/features/attendance/views/attendance_page.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
-import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 class _EmployeesRepository extends Fake implements EmployeesAdminRepository {
   final calls = <(int, int)>[];
@@ -87,25 +86,6 @@ class _Shifts extends Fake implements AttendanceRepository {
       ]);
 
   @override
-  Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({
-    int page = 1,
-    int pageSize = 50,
-    String? search,
-    bool? isActive,
-    String? unitId,
-    String? contractType,
-    bool contractTypeUnspecified = false,
-    String? shiftId,
-  }) async =>
-      ok(const AdminPage(
-        items: [],
-        page: 1,
-        pageSize: 200,
-        total: 0,
-        totalPages: 1,
-      ));
-
-  @override
   Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments(
           {String? employeeId, String? from, String? to}) async =>
       ok([
@@ -128,8 +108,6 @@ void main() {
     repository = _EmployeesRepository();
     sl.registerSingleton<EmployeesAdminRepository>(repository);
     sl.registerSingleton<AttendanceRepository>(_Shifts());
-    sl.registerLazySingleton<EmployeeDirectoryService>(
-        () => EmployeeDirectoryService());
   });
   tearDown(() => sl.reset());
 

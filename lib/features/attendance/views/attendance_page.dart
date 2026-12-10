@@ -5,8 +5,6 @@ import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
-import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/employee_directory_field.dart';
 import '../widgets/attendance_common.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 import 'employee_attendance_report.dart';
@@ -52,8 +50,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _load();
-      sl<EmployeeDirectoryService>()
-          .ensureLoaded(sl<AttendanceRepository>());
     });
   }
 
@@ -218,14 +214,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
               }),
             )),
       ]),
-      const SizedBox(height: 10),
-      EmployeeDirectoryField(
-        label: 'Informe por funcionario (selector local)',
-        onSelected: (employee) {
-          if (employee == null) return;
-          context.go(Routes.attendanceEmployee(employee.id));
-        },
-      ),
       const SizedBox(height: 10),
       TextField(
         onChanged: _search,

@@ -1,7 +1,7 @@
 name: rrhh_sipe_sipe
 description: Sistema de Recursos Humanos GAM Sipe Sipe.
 publish_to: 'none'
-version: 1.0.19+1
+version: 1.0.20+1
 
 environment:
   sdk: '>=3.4.4 <4.0.0'
@@ -30,6 +30,7 @@ dependencies:
   data_table_2: 2.5.15
   file_picker: ^8.1.4
   pdf: 3.11.1
+  fl_chart: ^0.69.0
 
 dev_dependencies:
   flutter_test:

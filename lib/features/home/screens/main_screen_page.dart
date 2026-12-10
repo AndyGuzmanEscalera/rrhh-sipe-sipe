@@ -7,6 +7,8 @@ import 'package:rrhh_sipe_sipe/features/employees/views/employees_page.dart';
 import 'package:rrhh_sipe_sipe/features/reports/views/reports_page.dart';
 import 'package:rrhh_sipe_sipe/features/settings/views/settings_page.dart';
 import 'package:rrhh_sipe_sipe/features/dashboard/views/dashboard_page.dart';
+import 'package:rrhh_sipe_sipe/features/dashboard/cubit/dashboard_cubit.dart';
+import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/features/special_schedules/views/special_schedules_page.dart';
 import 'package:rrhh_sipe_sipe/features/exit_slips/views/exit_slips_page.dart';
 import 'package:rrhh_sipe_sipe/features/mark_justifications/views/mark_justifications_page.dart';
@@ -175,7 +177,10 @@ class _ContentArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (menu) {
-        MenuEnum.dashboard => const DashboardPage(),
+        MenuEnum.dashboard => BlocProvider(
+              create: (_) => sl<DashboardCubit>()..initialize(),
+              child: const DashboardPage(),
+            ),
         MenuEnum.biometricImport => const BiometricImportPage(),
         MenuEnum.attendance => AttendancePage(employeeId: attendanceEmployeeId),
         MenuEnum.employees => const EmployeesPage(),

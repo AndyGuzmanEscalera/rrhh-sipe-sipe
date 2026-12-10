@@ -5,6 +5,8 @@ import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 
 import '../../../shared/widgets/employee_directory_field.dart';
+import '../../../shared/widgets/pickers/institutional_single_date_picker.dart';
+import '../../../shared/widgets/pickers/institutional_time_picker.dart';
 import '../models/exit_slip_reasons.dart';
 
 Future<bool?> showAddExitSlipSheetDialog(
@@ -131,16 +133,26 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
     return end;
   }
 
+  final _startDateKey = GlobalKey();
+  final _endDateKey = GlobalKey();
+  final _startTimeKey = GlobalKey();
+  final _endTimeKey = GlobalKey();
+
   Future<void> _pickDate(bool start) async {
     final initial = start ? _startDate : _endDate;
-    final value = await showDatePicker(
+    final key = start ? _startDateKey : _endDateKey;
+    final result = await showInstitutionalSingleDatePicker(
       context: context,
+      anchorKey: key,
       initialDate: initial,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      locale: const Locale('es', 'BO'),
+      title: start ? 'Fecha inicial' : 'Fecha final',
     );
-    if (value == null || !mounted) return;
+    if (result == null || result.cleared || result.date == null || !mounted) {
+      return;
+    }
+    final value = result.date!;
     setState(() {
       if (start) {
         _startDate = value;
@@ -152,12 +164,25 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
   }
 
   Future<void> _pickTime(bool start) async {
-    final value = await showTimePicker(
+    final key = start ? _startTimeKey : _endTimeKey;
+    final initial = start ? _startTime : _endTime;
+    final text =
+        '${initial.hour.toString().padLeft(2, '0')}:${initial.minute.toString().padLeft(2, '0')}';
+    final picked = await showInstitutionalTimePicker(
       context: context,
-      initialTime: start ? _startTime : _endTime,
+      initialValue: text,
+      title: start ? 'Hora inicial' : 'Hora final',
     );
-    if (value == null || !mounted) return;
-    setState(() => start ? _startTime = value : _endTime = value);
+    if (picked == null || !mounted) return;
+    final parts = picked.split(':');
+    setState(() {
+      final time = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      if (start) {
+        _startTime = time;
+      } else {
+        _endTime = time;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -262,6 +287,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                   title: const Text('Fecha de inicio', style: TextStyle(fontSize: 12)),
                   subtitle: Text(DateFormat('dd/MM/yyyy').format(_startDate)),
                   trailing: IconButton(
+                      key: _startDateKey,
                       onPressed: _saving ? null : () => _pickDate(true),
                       icon: const Icon(Icons.calendar_today_outlined, size: 18)),
                 )),
@@ -272,6 +298,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                     title: const Text('Hora de inicio', style: TextStyle(fontSize: 12)),
                     subtitle: Text(_startTime.format(context)),
                     trailing: IconButton(
+                        key: _startTimeKey,
                         onPressed: _saving ? null : () => _pickTime(true),
                         icon: const Icon(Icons.schedule_outlined, size: 18)),
                   )),
@@ -283,6 +310,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                   title: const Text('Fecha de finalización', style: TextStyle(fontSize: 12)),
                   subtitle: Text(DateFormat('dd/MM/yyyy').format(_endDate)),
                   trailing: IconButton(
+                      key: _endDateKey,
                       onPressed: _saving ? null : () => _pickDate(false),
                       icon: const Icon(Icons.calendar_today_outlined, size: 18)),
                 )),
@@ -293,6 +321,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                     title: const Text('Hora de finalización', style: TextStyle(fontSize: 12)),
                     subtitle: Text(_endTime.format(context)),
                     trailing: IconButton(
+                        key: _endTimeKey,
                         onPressed: _saving ? null : () => _pickTime(false),
                         icon: const Icon(Icons.schedule_outlined, size: 18)),
                   )),

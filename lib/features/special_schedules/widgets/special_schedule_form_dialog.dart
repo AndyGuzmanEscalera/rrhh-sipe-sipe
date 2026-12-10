@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import '../../../shared/widgets/form/schedule_time_field.dart';
+import '../../../shared/widgets/pickers/institutional_date_fields.dart';
 
 /// Datos capturados en el diálogo de jornada institucional.
 class SpecialScheduleFormData {
@@ -174,21 +175,13 @@ class _SpecialScheduleFormDialogState extends State<SpecialScheduleFormDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Fecha'),
-                  subtitle: Text(
-                    '${_date.year.toString().padLeft(4, '0')}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
-                  ),
-                  trailing: const Icon(Icons.calendar_today_outlined, size: 18),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _date,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2100),
-                    );
-                    if (picked != null) setState(() => _date = picked);
+                InstitutionalDateField(
+                  label: 'Fecha',
+                  value: _date,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _date = value);
                   },
                 ),
                 const SizedBox(height: 8),

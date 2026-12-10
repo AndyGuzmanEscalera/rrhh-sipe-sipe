@@ -15,6 +15,7 @@ import '../models/attendance_presentation.dart';
 import '../widgets/attendance_common.dart';
 import '../widgets/attendance_parameters_form.dart';
 import '../widgets/attendance_results_section.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_range_picker.dart';
 
 class AttendanceView extends StatefulWidget {
   const AttendanceView({super.key});
@@ -23,6 +24,8 @@ class AttendanceView extends StatefulWidget {
 }
 
 class _AttendanceViewState extends State<AttendanceView> {
+  final _syncRangeKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -31,15 +34,17 @@ class _AttendanceViewState extends State<AttendanceView> {
 
   Future<void> _sync() async {
     final cubit = context.read<AttendanceCubit>();
-    final range = await showDateRangePicker(
-        context: context,
-        firstDate: DateTime(1901),
-        lastDate: DateTime(9998, 12, 31),
-        initialDateRange: DateTimeRange(
-            start: DateTime(cubit.state.year, cubit.state.month),
-            end: DateTime(cubit.state.year, cubit.state.month + 1, 0)),
-        helpText: 'Rango de consulta para la sincronización',
-        saveText: 'Continuar');
+    final monthStart = DateTime(cubit.state.year, cubit.state.month);
+    final monthEnd = DateTime(cubit.state.year, cubit.state.month + 1, 0);
+    final range = await showInstitutionalDateRangePicker(
+      context: context,
+      anchorKey: _syncRangeKey,
+      initialStart: monthStart,
+      initialEnd: monthEnd,
+      firstDate: DateTime(1901),
+      lastDate: DateTime(9998, 12, 31),
+      title: 'Periodo de sincronización',
+    );
     if (!mounted || range == null) return;
     final accepted = await showDialog<bool>(
         context: context,
@@ -119,6 +124,7 @@ class _AttendanceViewState extends State<AttendanceView> {
                             state.checkingDevice ? null : cubit.refreshDevice,
                         child: const Text('Consultar conexión')),
                     OutlinedButton.icon(
+                        key: _syncRangeKey,
                         onPressed:
                             !manage || busy || state.loading ? null : _sync,
                         icon: const Icon(Icons.sync, size: 18),

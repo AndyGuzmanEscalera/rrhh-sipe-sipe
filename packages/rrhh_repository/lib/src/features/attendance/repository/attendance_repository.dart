@@ -5,6 +5,7 @@ import '../../organization/mappers/organization_admin_mapper.dart';
 import '../../../core/entities/admin_page.dart';
 import '../entities/attendance_models.dart';
 import '../entities/work_shift.dart';
+import '../../dashboard/dashboard_overview.dart';
 
 class AttendanceRepository {
   AttendanceRepository({required AttendanceApi api}) : _api = api;
@@ -450,6 +451,17 @@ class AttendanceRepository {
   Future<Result<List<int>, Failure>> downloadBulkExport(String jobId) =>
       _read('downloadBulkExport',
           () async => _api.downloadBulkExport(jobId));
+
+  Future<Result<DashboardOverview, Failure>> dashboardOverview({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+  }) =>
+      _read(
+          'dashboardOverview',
+          () async => DashboardOverview.fromJson(await _api.dashboardOverview(
+                dateFrom: _dateOnly(dateFrom),
+                dateTo: _dateOnly(dateTo),
+              )));
 
   static String _dateOnly(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

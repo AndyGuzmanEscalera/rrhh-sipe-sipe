@@ -7,7 +7,9 @@ import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/platform/file_download_service.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'package:rrhh_sipe_sipe/features/bulk_export/cubit/bulk_export_cubit.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 
 const _contractOptions = {
   'planta': 'Planta',
@@ -39,9 +41,10 @@ class _BulkExportFormState extends State<_BulkExportForm> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final now = DateTime.now();
+      final month = InstitutionalClock.currentMonth();
       context.read<BulkExportCubit>().setRange(
-            from: DateTime(now.year, now.month, 1),
-            to: DateTime(now.year, now.month, now.day),
+            from: month.start,
+            to: month.end,
           );
     });
   }
@@ -69,7 +72,6 @@ class _BulkExportFormState extends State<_BulkExportForm> {
       },
       builder: (context, state) {
         final cubit = context.read<BulkExportCubit>();
-        final fmt = DateFormat('dd/MM/yyyy');
         final from = state.dateFrom;
         final to = state.dateTo;
         return Column(
@@ -97,26 +99,16 @@ class _BulkExportFormState extends State<_BulkExportForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Desde'),
-                          subtitle: Text(from == null ? '—' : fmt.format(from)),
-                          onTap: () => _pickDate(context, cubit, true),
-                        ),
-                      ),
-                      Expanded(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Hasta'),
-                          subtitle: Text(to == null ? '—' : fmt.format(to)),
-                          onTap: () => _pickDate(context, cubit, false),
-                        ),
-                      ),
-                    ],
-                  ),
+                  if (from != null && to != null)
+                    InstitutionalDateRangeField(
+                      start: from,
+                      end: to,
+                      label: null,
+                      onChanged: (range) =>
+                          cubit.setRange(from: range.start, to: range.end),
+                    )
+                  else
+                    const Text('Seleccione un periodo.'),
                   const SizedBox(height: 8),
                   const Text('Contratos',
                       style: TextStyle(fontWeight: FontWeight.w600)),
@@ -183,21 +175,6 @@ class _BulkExportFormState extends State<_BulkExportForm> {
     );
   }
 
-  Future<void> _pickDate(
-      BuildContext context, BulkExportCubit cubit, bool start) async {
-    final state = cubit.state;
-    final initial = start ? state.dateFrom : state.dateTo;
-    final value = await showDatePicker(
-      context: context,
-      initialDate: initial ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-    );
-    if (value == null) return;
-    final from = start ? value : (state.dateFrom ?? value);
-    final to = start ? (state.dateTo ?? value) : value;
-    cubit.setRange(from: from, to: to);
-  }
 }
 
 class _PreviewCard extends StatelessWidget {

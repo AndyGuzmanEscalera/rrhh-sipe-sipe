@@ -388,4 +388,14 @@ class AttendanceApi {
               'reason': reason.trim(),
           },
           operation: 'attendance.recordActivation');
+
+  Future<Map<String, dynamic>> dashboardOverview({
+    required String dateFrom,
+    required String dateTo,
+  }) =>
+      _api.get(
+        '/rrhh/dashboard/overview',
+        queryParameters: {'date_from': dateFrom, 'date_to': dateTo},
+        operation: 'dashboard.overview',
+      );
 }

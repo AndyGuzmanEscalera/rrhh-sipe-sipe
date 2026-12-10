@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_time_picker.dart';
 
 class ScheduleTimeField extends StatelessWidget {
   const ScheduleTimeField({
@@ -25,23 +26,13 @@ class ScheduleTimeField extends StatelessWidget {
           suffixIcon: const Icon(Icons.schedule_outlined, size: 18),
         ),
         onTap: () async {
-          final parts = controller.text.split(':');
-          final initial = parts.length == 2
-              ? TimeOfDay(
-                  hour: int.parse(parts.first), minute: int.parse(parts.last))
-              : const TimeOfDay(hour: 0, minute: 0);
-          final picked = await showTimePicker(
+          final picked = await showInstitutionalTimePicker(
             context: context,
-            initialTime: initial,
-            builder: (context, child) => MediaQuery(
-              data:
-                  MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-              child: child!,
-            ),
+            initialValue: controller.text,
+            title: label,
           );
           if (picked == null || !context.mounted) return;
-          controller.text = '${picked.hour.toString().padLeft(2, '0')}:'
-              '${picked.minute.toString().padLeft(2, '0')}';
+          controller.text = picked;
         },
       );
 }

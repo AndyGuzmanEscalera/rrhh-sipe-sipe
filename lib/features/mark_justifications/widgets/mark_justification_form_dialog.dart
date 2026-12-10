@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/employee_directory_field.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_single_date_picker.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_time_picker.dart';
 
 class MarkJustificationFormData {
   const MarkJustificationFormData({
@@ -72,6 +74,8 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
   final _employeeLabels = <String, String>{};
   int? _preview;
   var _previewing = false;
+  final _startDateKey = GlobalKey();
+  final _endDateKey = GlobalKey();
 
   @override
   void initState() {
@@ -181,50 +185,72 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
+                key: _startDateKey,
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Desde'),
                 subtitle: Text(fmt.format(_start)),
                 trailing: const Icon(Icons.calendar_today_outlined, size: 18),
                 onTap: () async {
-                  final date = await showDatePicker(
+                  final dateResult = await showInstitutionalSingleDatePicker(
                     context: context,
+                    anchorKey: _startDateKey,
                     initialDate: _start,
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2100),
+                    title: 'Fecha inicial',
                   );
-                  if (date == null) return;
+                  if (dateResult == null ||
+                      dateResult.cleared ||
+                      dateResult.date == null) {
+                    return;
+                  }
                   if (!context.mounted) return;
-                  final time = await showTimePicker(
+                  final time = await showInstitutionalTimePicker(
                     context: context,
-                    initialTime: TimeOfDay.fromDateTime(_start),
+                    initialValue:
+                        '${_start.hour.toString().padLeft(2, '0')}:${_start.minute.toString().padLeft(2, '0')}',
+                    title: 'Hora inicial',
                   );
                   if (time == null) return;
-                  setState(() => _start = DateTime(
-                      date.year, date.month, date.day, time.hour, time.minute));
+                  final parts = time.split(':');
+                  final date = dateResult.date!;
+                  setState(() => _start = DateTime(date.year, date.month,
+                      date.day, int.parse(parts[0]), int.parse(parts[1])));
                   _refreshPreview();
                 },
               ),
               ListTile(
+                key: _endDateKey,
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Hasta'),
                 subtitle: Text(fmt.format(_end)),
                 trailing: const Icon(Icons.calendar_today_outlined, size: 18),
                 onTap: () async {
-                  final date = await showDatePicker(
+                  final dateResult = await showInstitutionalSingleDatePicker(
                     context: context,
+                    anchorKey: _endDateKey,
                     initialDate: _end,
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2100),
+                    title: 'Fecha final',
                   );
-                  if (date == null) return;
+                  if (dateResult == null ||
+                      dateResult.cleared ||
+                      dateResult.date == null) {
+                    return;
+                  }
                   if (!context.mounted) return;
-                  final time = await showTimePicker(
+                  final time = await showInstitutionalTimePicker(
                     context: context,
-                    initialTime: TimeOfDay.fromDateTime(_end),
+                    initialValue:
+                        '${_end.hour.toString().padLeft(2, '0')}:${_end.minute.toString().padLeft(2, '0')}',
+                    title: 'Hora final',
                   );
                   if (time == null) return;
-                  setState(() => _end = DateTime(
-                      date.year, date.month, date.day, time.hour, time.minute));
+                  final parts = time.split(':');
+                  final date = dateResult.date!;
+                  setState(() => _end = DateTime(date.year, date.month,
+                      date.day, int.parse(parts[0]), int.parse(parts[1])));
                   _refreshPreview();
                 },
               ),

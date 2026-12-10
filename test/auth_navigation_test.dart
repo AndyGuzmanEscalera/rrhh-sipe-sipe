@@ -19,6 +19,7 @@ import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/features/authentication/sign_in/cubit/sign_in_cubit.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'features/attendance/attendance_fixtures.dart';
+import 'package:rrhh_sipe_sipe/features/dashboard/cubit/dashboard_cubit.dart';
 
 class _FakeAuthRepository extends Fake implements AuthenticationRepository {
   @override
@@ -98,6 +99,38 @@ class _AttendanceRange extends Fake implements AttendanceRepository {
       ok(const []);
 
   @override
+  Future<Result<DashboardOverview, Failure>> dashboardOverview({
+    required DateTime dateFrom,
+    required DateTime dateTo,
+  }) async =>
+      ok(DashboardOverview.fromJson({
+        'period': {
+          'date_from':
+              '${dateFrom.year.toString().padLeft(4, '0')}-${dateFrom.month.toString().padLeft(2, '0')}-${dateFrom.day.toString().padLeft(2, '0')}',
+          'date_to':
+              '${dateTo.year.toString().padLeft(4, '0')}-${dateTo.month.toString().padLeft(2, '0')}-${dateTo.day.toString().padLeft(2, '0')}',
+        },
+        'roster': {
+          'active_employees': 1,
+          'with_shift': 1,
+          'without_shift': 0,
+          'by_contract': [],
+        },
+        'by_shift': [],
+        'attendance': {
+          'daily_trend': [],
+          'incidents': [],
+          'totals': {},
+          'regular_employee_days': 0,
+          'incident_employee_days': 0,
+          'confirmed_absence_employee_days': 0,
+          'evaluated_employees': 0,
+          'skipped_employees': 0,
+        },
+        'admin': {},
+      }));
+
+  @override
   Future<Result<AttendanceReport, Failure>> reportRange(
       String id, String from, String to,
       {Map<String, Object?> evaluation = const {}}) async {
@@ -123,6 +156,8 @@ void main() {
     sl.registerFactory<SideMenuCubit>(SideMenuCubit.new);
     sl.registerSingleton<EmployeesAdminRepository>(employees);
     sl.registerSingleton<AttendanceRepository>(reports);
+    sl.registerFactory<DashboardCubit>(
+        () => DashboardCubit(sl<AttendanceRepository>()));
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await session.close();
@@ -221,17 +256,21 @@ void main() {
         picker: BiometricFilePicker()));
     sl.registerFactory<SignInCubit>(
         () => SignInCubit(authRepository: repository));
+    final attendance = _AttendanceRange();
+    sl.registerSingleton<AttendanceRepository>(attendance);
+    sl.registerFactory<DashboardCubit>(
+        () => DashboardCubit(sl<AttendanceRepository>()));
     session.onSignedIn(
         const UserSession(id: 'u1', username: 'tester', isActive: true));
     router.go('/rrhh/home');
     await tester.pumpWidget(const AppView());
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/home');
-    expect(find.text('Bienvenido, tester'), findsOneWidget);
+    expect(find.text('Panel de Recursos Humanos'), findsOneWidget);
     for (final width in [375.0, 800.0, 1440.0, 1912.0]) {
       await tester.binding.setSurfaceSize(Size(width, 900));
       await tester.pumpAndSettle();
-      expect(find.text('Bienvenido, tester'), findsOneWidget);
+      expect(find.text('Panel de Recursos Humanos'), findsOneWidget);
       if (width >= 1100) {
         final sidebar = tester.getRect(find.byType(HomeSidebar));
         expect(sidebar.top, 0);
@@ -266,7 +305,10 @@ void main() {
           option.menu == MenuEnum.markJustifications ||
           option.menu == MenuEnum.bulkExport) {
         expect(find.text('Acceso restringido'), findsOneWidget);
-      } else if (option.menu != MenuEnum.dashboard) {
+      } else if (option.menu == MenuEnum.dashboard) {
+        expect(find.text('Panel de Recursos Humanos'), findsOneWidget);
+      } else if (option.menu == MenuEnum.reports ||
+          option.menu == MenuEnum.settings) {
         expect(find.text('Próximamente'), findsOneWidget);
         final content = tester.getRect(find.byType(FeaturePlaceholder));
         expect(content.left, 244 + 36);
@@ -302,7 +344,7 @@ void main() {
         const UserSession(id: 'u2', username: 'otro', isActive: true));
     router.go(Routes.home);
     await tester.pumpAndSettle();
-    expect(find.text('Bienvenido, otro'), findsOneWidget);
+    expect(find.text('Panel de Recursos Humanos'), findsOneWidget);
     expect(
         tester
             .element(find.byType(MainScreenPage))

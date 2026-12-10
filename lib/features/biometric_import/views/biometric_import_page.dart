@@ -14,6 +14,8 @@ import '../widgets/biometric_column_selector.dart';
 import '../widgets/biometric_errors_dialog.dart';
 import '../widgets/biometric_preview.dart';
 import '../widgets/biometric_raw_records.dart';
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_range_picker.dart';
 
 /// Importación biométrica.
 ///
@@ -41,6 +43,8 @@ class BiometricImportView extends StatefulWidget {
 }
 
 class _BiometricImportViewState extends State<BiometricImportView> {
+  final _syncRangeKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +78,7 @@ class _BiometricImportViewState extends State<BiometricImportView> {
                     label: const Text('Importar archivo TXT'),
                   ),
                   OutlinedButton.icon(
+                    key: _syncRangeKey,
                     onPressed:
                         state.syncing ? null : () => _synchronize(context),
                     icon: const Icon(Icons.sync),
@@ -344,13 +349,15 @@ class _BiometricImportViewState extends State<BiometricImportView> {
   Future<void> _synchronize(BuildContext context) async {
     final cubit = context.read<BiometricImportCubit>();
     final now = DateTime.now();
-    final range = await showDateRangePicker(
+    final month = InstitutionalClock.currentMonth();
+    final range = await showInstitutionalDateRangePicker(
       context: context,
+      anchorKey: _syncRangeKey,
+      initialStart: month.start,
+      initialEnd: InstitutionalClock.today(),
       firstDate: DateTime(1901),
-      lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: DateTimeRange(
-          start: DateTime(now.year, now.month, 1),
-          end: DateTime(now.year, now.month, now.day)),
+      lastDate: now,
+      title: 'Periodo de sincronización',
     );
     if (range == null || !context.mounted) return;
     final accepted = await showDialog<bool>(

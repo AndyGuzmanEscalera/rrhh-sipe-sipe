@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
@@ -8,6 +7,7 @@ import 'package:rrhh_sipe_sipe/core/platform/file_download_service.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
+import 'package:rrhh_sipe_sipe/features/bulk_export/bulk_export_labels.dart';
 import 'package:rrhh_sipe_sipe/features/bulk_export/cubit/bulk_export_cubit.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 
@@ -40,7 +40,6 @@ class _BulkExportFormState extends State<_BulkExportForm> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final now = DateTime.now();
       final month = InstitutionalClock.currentMonth();
       context.read<BulkExportCubit>().setRange(
             from: month.start,
@@ -223,8 +222,10 @@ class _JobCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Estado: ${job.status}',
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            'Estado: ${bulkExportStatusLabel(job.status)}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 8),
           if (progress != null)
             LinearProgressIndicator(

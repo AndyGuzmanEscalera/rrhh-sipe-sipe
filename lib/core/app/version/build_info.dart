@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 /// Crédito del desarrollador mostrado en login y barra lateral (web).
 const kDeveloperCredit = 'Desarrollado por Valle Bytes Solutions';
@@ -11,6 +10,9 @@ class BuildInfo {
   static const commit = String.fromEnvironment('RRHH_COMMIT');
   static const date = String.fromEnvironment('RRHH_BUILD_DATE');
   static const id = String.fromEnvironment('RRHH_BUILD_ID');
+
+  /// Versión comercial visible (sin número de compilación ni SHA).
+  static String get displayVersion => version.split('+').first;
 }
 
 class BuildCredit extends StatelessWidget {
@@ -22,21 +24,13 @@ class BuildCredit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!kIsWeb) return const SizedBox.shrink();
-    final local = DateTime.tryParse(BuildInfo.date)
-        ?.toUtc()
-        .subtract(const Duration(hours: 4));
-    final lines = [
-      'Versión ${BuildInfo.version}'
-          '${BuildInfo.commit.isEmpty ? '' : ' · ${BuildInfo.commit}'}',
-      if (local != null)
-        '${DateFormat('dd/MM/yyyy HH:mm').format(local)} · La Paz',
-      kDeveloperCredit,
-    ];
-    return Text(lines.join('\n'),
-        textAlign: alignment,
-        style: Theme.of(context)
-            .textTheme
-            .labelSmall
-            ?.copyWith(color: color, height: 1.45));
+    return Text(
+      'Versión ${BuildInfo.displayVersion}\n$kDeveloperCredit',
+      textAlign: alignment,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: color,
+            height: 1.45,
+          ),
+    );
   }
 }

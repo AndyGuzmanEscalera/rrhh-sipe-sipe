@@ -94,11 +94,11 @@ class SignInBody extends StatelessWidget {
     return AuthSplitLayout(
       heroTitle: AppIdentity.name,
       heroSubtitle:
-          'Acceso al Sistema de Recursos Humanos del Gobierno Autónomo Municipal de Sipe Sipe.',
+          'Gobierno Autónomo Municipal de Sipe Sipe.\nAcceso reservado al personal autorizado de Recursos Humanos.',
       heroBullets: const [],
       form: AuthFormCard(
-        title: 'Iniciar sesión',
-        subtitle: 'Acceso reservado para funcionarios autorizados.',
+        title: 'Acceso institucional',
+        subtitle: 'Ingrese sus credenciales institucionales.',
         child: Form(
           key: inherited.formKey,
           child: Column(
@@ -122,7 +122,7 @@ class SignInBody extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => _submit(context, inherited, signInCubit),
-                  child: const Text('Entrar al panel'),
+                  child: const Text('Iniciar sesión'),
                 ),
               ),
               const SizedBox(height: 16),

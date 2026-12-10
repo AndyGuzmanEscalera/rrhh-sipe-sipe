@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
+
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_datetime.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
@@ -183,7 +184,6 @@ class _Body extends StatelessWidget {
         icon: Icons.verified_outlined,
       );
     }
-    final fmt = DateFormat('dd/MM/yyyy HH:mm');
     return Column(
       children: [
         for (final item in state.items)
@@ -206,7 +206,7 @@ class _Body extends StatelessWidget {
                           style: const TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 14)),
                       Text(
-                        '${fmt.format(item.startsAt)} → ${fmt.format(item.endsAt)}',
+                        formatInstitutionalInterval(item.startsAt, item.endsAt),
                         style: const TextStyle(
                             fontSize: 12, color: UiColors.textSecondary),
                       ),

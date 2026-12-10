@@ -1,11 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
-import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
-/// Búsqueda de funcionario vía `/rrhh/employees-directory`.
+import 'employee_search_dropdown.dart';
+
+/// Campo de selección de funcionario con filtrado local.
 class EmployeeDirectoryField extends StatefulWidget {
   const EmployeeDirectoryField({
     super.key,
@@ -13,159 +13,49 @@ class EmployeeDirectoryField extends StatefulWidget {
     this.onSelected,
     this.enabled = true,
     this.label = 'Funcionario',
+    this.includeEmployees = const [],
+    this.onRefresh,
+    this.directory,
   });
 
   final EmployeeAdmin? initial;
   final ValueChanged<EmployeeAdmin?>? onSelected;
   final bool enabled;
   final String label;
+  final List<EmployeeAdmin> includeEmployees;
+  final VoidCallback? onRefresh;
+  final EmployeeDirectoryService? directory;
 
   @override
   State<EmployeeDirectoryField> createState() => _EmployeeDirectoryFieldState();
 }
 
 class _EmployeeDirectoryFieldState extends State<EmployeeDirectoryField> {
-  final _search = TextEditingController();
-  Timer? _debounce;
-  EmployeeAdmin? _selected;
-  var _options = <EmployeeAdmin>[];
-  var _loading = false;
+  EmployeeDirectoryService get _directory =>
+      widget.directory ?? sl<EmployeeDirectoryService>();
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.initial;
-    if (_selected != null) {
-      _search.text = _selected!.fullName;
-    }
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _search.dispose();
-    super.dispose();
-  }
-
-  Future<void> _query(String term) async {
-    setState(() => _loading = true);
-    final result = await sl<AttendanceRepository>().employeesDirectory(
-      page: 1,
-      pageSize: 12,
-      search: term.trim().isEmpty ? null : term.trim(),
-      isActive: true,
-    );
-    if (!mounted) return;
-    result.when(
-      ok: (page) => setState(() {
-        _options = page.items;
-        _loading = false;
-      }),
-      err: (_) => setState(() {
-        _options = const [];
-        _loading = false;
-      }),
-    );
-  }
-
-  void _onChanged(String value) {
-    _debounce?.cancel();
-    if (_selected != null && value != _selected!.fullName) {
-      _selected = null;
-      widget.onSelected?.call(null);
-    }
-    _debounce = Timer(const Duration(milliseconds: 320), () {
-      if (value.trim().length < 2) {
-        setState(() => _options = const []);
-        return;
-      }
-      _query(value);
-    });
+    _directory.ensureLoaded(sl<AttendanceRepository>());
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextFormField(
-          controller: _search,
-          enabled: widget.enabled,
-          decoration: InputDecoration(
-            labelText: widget.label,
-            border: const OutlineInputBorder(),
-            isDense: true,
-            suffixIcon: _loading
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                  )
-                : (_selected == null
-                    ? const Icon(Icons.search, size: 18)
-                    : IconButton(
-                        tooltip: 'Quitar selección',
-                        onPressed: widget.enabled
-                            ? () {
-                                _search.clear();
-                                setState(() {
-                                  _selected = null;
-                                  _options = const [];
-                                });
-                                widget.onSelected?.call(null);
-                              }
-                            : null,
-                        icon: const Icon(Icons.close, size: 18),
-                      )),
-            helperText: _selected?.documentNumber == null
-                ? 'Escriba al menos 2 caracteres para buscar.'
-                : 'CI ${_selected!.documentNumber}',
-            helperStyle: const TextStyle(color: UiColors.textSecondary, fontSize: 11),
-          ),
-          validator: (_) =>
-              _selected == null ? 'Seleccione un funcionario.' : null,
-          onChanged: _onChanged,
-        ),
-        if (_options.isNotEmpty && _selected == null) ...[
-          const SizedBox(height: 6),
-          Material(
-            elevation: 2,
-            borderRadius: BorderRadius.circular(8),
-            color: UiColors.surface,
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _options.length,
-              separatorBuilder: (_, __) =>
-                  const Divider(height: 1, color: UiColors.borderLight),
-              itemBuilder: (context, index) {
-                final row = _options[index];
-                return ListTile(
-                  dense: true,
-                  title: Text(row.fullName, style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(
-                    [
-                      if (row.documentNumber != null) 'CI ${row.documentNumber}',
-                      if (row.unitName != null) row.unitName!,
-                    ].join(' · '),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  onTap: () {
-                    setState(() {
-                      _selected = row;
-                      _search.text = row.fullName;
-                      _options = const [];
-                    });
-                    widget.onSelected?.call(row);
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ],
+    return ListenableBuilder(
+      listenable: _directory.catalog,
+      builder: (context, _) => EmployeeSearchDropdown(
+        employees: _directory.itemsIncluding(widget.includeEmployees),
+        loading: _directory.catalog.loading,
+        loadError:
+            _directory.catalog.error.isEmpty ? null : _directory.catalog.error,
+        onRefresh: widget.onRefresh ??
+            () => _directory.refresh(sl<AttendanceRepository>()),
+        value: widget.initial,
+        enabled: widget.enabled,
+        label: widget.label,
+        onChanged: widget.onSelected,
+      ),
     );
   }
 }
@@ -180,3 +70,36 @@ AttendanceEmployee attendanceEmployeeFromAdmin(EmployeeAdmin admin) =>
       'contract_type_name': admin.contractType,
       'is_active': admin.isActive,
     });
+
+EmployeeAdmin employeeAdminFromAttendance(AttendanceEmployee employee) {
+  final parts = employee.name.trim().split(RegExp(r'\s+'));
+  final first = parts.isNotEmpty ? parts.first : employee.name;
+  final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+  final now = DateTime.now();
+  return EmployeeAdmin(
+    id: employee.id,
+    firstName: first,
+    lastName: last,
+    documentNumber: employee.document,
+    isActive: employee.isActive,
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+EmployeeAdmin employeeAdminFromExitSlip(AdminExitSlip slip) {
+  final parts = (slip.employeeName ?? '').trim().split(RegExp(r'\s+'));
+  final first = parts.isNotEmpty ? parts.first : (slip.employeeName ?? slip.employeeId);
+  final last = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+  final now = DateTime.now();
+  return EmployeeAdmin(
+    id: slip.employeeId,
+    firstName: first,
+    lastName: last,
+    documentNumber: slip.employeeCi,
+    contractType: slip.contractType,
+    isActive: false,
+    createdAt: now,
+    updatedAt: now,
+  );
+}

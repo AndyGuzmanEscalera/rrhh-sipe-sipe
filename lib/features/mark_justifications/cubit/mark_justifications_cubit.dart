@@ -2,14 +2,18 @@ import 'package:equatable/equatable.dart';
 import 'package:failures/failures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_catalog.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 part 'mark_justifications_state.dart';
 
 class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
-  MarkJustificationsCubit(this._repository)
+  MarkJustificationsCubit(this._repository, this._employeeDirectory)
       : super(const MarkJustificationsState());
 
   final AttendanceRepository _repository;
+  final EmployeeDirectoryService _employeeDirectory;
+  EmployeeDirectoryCatalog get employeeCatalog => _employeeDirectory.catalog;
   bool _initialized = false;
 
   Future<void> initialize() async {
@@ -21,9 +25,15 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
       ok: (rows) => emit(state.copyWith(shifts: rows.where((s) => s.active).toList())),
       err: (_) {},
     );
-    await load();
+    await Future.wait([
+      load(),
+      _employeeDirectory.ensureLoaded(_repository),
+    ]);
     if (!isClosed) emit(state.copyWith(loading: false));
   }
+
+  Future<void> refreshEmployeeCatalog() =>
+      _employeeDirectory.refresh(_repository);
 
   Future<void> load() async {
     final result = await _repository.listMarkJustifications(

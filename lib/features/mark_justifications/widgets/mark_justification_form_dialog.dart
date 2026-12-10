@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
+import 'package:rrhh_sipe_sipe/injection/get_it.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/employee_directory_field.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_single_date_picker.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_time_picker.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_datetime.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_datetime_interval_section.dart';
 
 class MarkJustificationFormData {
   const MarkJustificationFormData({
@@ -45,6 +47,7 @@ Future<MarkJustificationFormData?> showMarkJustificationForm(
 
 class MarkJustificationFormDialog extends StatefulWidget {
   const MarkJustificationFormDialog({
+    super.key,
     this.current,
     required this.shifts,
     required this.previewCount,
@@ -68,27 +71,43 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
   final _reason = TextEditingController();
   late DateTime _start;
   late DateTime _end;
+  late InstitutionalIntervalMode _intervalMode;
   String _scope = 'all_active';
   final _shiftIds = <String>{};
   final _employeeIds = <String>{};
   final _employeeLabels = <String, String>{};
   int? _preview;
   var _previewing = false;
-  final _startDateKey = GlobalKey();
-  final _endDateKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     final current = widget.current;
-    final now = DateTime.now();
-    _start = current?.startsAt ?? DateTime(now.year, now.month, now.day, 8);
-    _end = current?.endsAt ?? DateTime(now.year, now.month, now.day, 18);
+    final today = InstitutionalClock.today();
+    _start = current?.startsAt ?? DateTime(today.year, today.month, today.day, 8);
+    _end = current?.endsAt ?? DateTime(today.year, today.month, today.day, 18);
+    _intervalMode = isInstitutionalFullDay(_start, _end)
+        ? InstitutionalIntervalMode.fullDay
+        : InstitutionalIntervalMode.specific;
     _scope = current?.scopeType ?? 'all_active';
     _reason.text = current?.reason ?? '';
     _shiftIds.addAll(current?.shiftIds ?? const []);
     _employeeIds.addAll(current?.employeeIds ?? const []);
+    _resolveEmployeeLabels();
+    sl<EmployeeDirectoryService>().ensureLoaded(sl<AttendanceRepository>());
     _refreshPreview();
+  }
+
+  void _resolveEmployeeLabels() {
+    final catalog = sl<EmployeeDirectoryService>().catalog.items;
+    for (final id in _employeeIds) {
+      final match = catalog.where((row) => row.id == id);
+      if (match.isNotEmpty) {
+        _employeeLabels[id] = match.first.fullName;
+      } else {
+        _employeeLabels.putIfAbsent(id, () => 'Funcionario ($id)');
+      }
+    }
   }
 
   @override
@@ -144,6 +163,12 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
+    if (!_end.isAfter(_start)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('La fecha y hora final debe ser posterior al inicio.'),
+      ));
+      return;
+    }
     if (_scope == 'shifts' && _shiftIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Seleccione al menos un turno.'),
@@ -171,7 +196,6 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
 
   @override
   Widget build(BuildContext context) {
-    final fmt = DateFormat('dd/MM/yyyy HH:mm');
     return AlertDialog(
       title: Text(widget.current == null
           ? 'Nuevo justificativo'
@@ -184,76 +208,20 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListTile(
-                key: _startDateKey,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Desde'),
-                subtitle: Text(fmt.format(_start)),
-                trailing: const Icon(Icons.calendar_today_outlined, size: 18),
-                onTap: () async {
-                  final dateResult = await showInstitutionalSingleDatePicker(
-                    context: context,
-                    anchorKey: _startDateKey,
-                    initialDate: _start,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    title: 'Fecha inicial',
-                  );
-                  if (dateResult == null ||
-                      dateResult.cleared ||
-                      dateResult.date == null) {
-                    return;
-                  }
-                  if (!context.mounted) return;
-                  final time = await showInstitutionalTimePicker(
-                    context: context,
-                    initialValue:
-                        '${_start.hour.toString().padLeft(2, '0')}:${_start.minute.toString().padLeft(2, '0')}',
-                    title: 'Hora inicial',
-                  );
-                  if (time == null) return;
-                  final parts = time.split(':');
-                  final date = dateResult.date!;
-                  setState(() => _start = DateTime(date.year, date.month,
-                      date.day, int.parse(parts[0]), int.parse(parts[1])));
+              InstitutionalDateTimeIntervalSection(
+                mode: _intervalMode,
+                onModeChanged: (mode) => setState(() => _intervalMode = mode),
+                start: _start,
+                end: _end,
+                onIntervalChanged: (start, end) {
+                  setState(() {
+                    _start = start;
+                    _end = end;
+                  });
                   _refreshPreview();
                 },
               ),
-              ListTile(
-                key: _endDateKey,
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Hasta'),
-                subtitle: Text(fmt.format(_end)),
-                trailing: const Icon(Icons.calendar_today_outlined, size: 18),
-                onTap: () async {
-                  final dateResult = await showInstitutionalSingleDatePicker(
-                    context: context,
-                    anchorKey: _endDateKey,
-                    initialDate: _end,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    title: 'Fecha final',
-                  );
-                  if (dateResult == null ||
-                      dateResult.cleared ||
-                      dateResult.date == null) {
-                    return;
-                  }
-                  if (!context.mounted) return;
-                  final time = await showInstitutionalTimePicker(
-                    context: context,
-                    initialValue:
-                        '${_end.hour.toString().padLeft(2, '0')}:${_end.minute.toString().padLeft(2, '0')}',
-                    title: 'Hora final',
-                  );
-                  if (time == null) return;
-                  final parts = time.split(':');
-                  final date = dateResult.date!;
-                  setState(() => _end = DateTime(date.year, date.month,
-                      date.day, int.parse(parts[0]), int.parse(parts[1])));
-                  _refreshPreview();
-                },
-              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _reason,
                 decoration: const InputDecoration(

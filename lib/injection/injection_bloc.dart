@@ -15,20 +15,27 @@ import '../features/exit_slips/cubit/exit_slips_cubit.dart';
 import '../features/mark_justifications/cubit/mark_justifications_cubit.dart';
 import '../features/bulk_export/cubit/bulk_export_cubit.dart';
 import '../features/dashboard/cubit/dashboard_cubit.dart';
+import '../shared/employees/employee_directory_service.dart';
 
 final getIt = GetIt.instance;
 
 void registerCubits() {
+  getIt.registerLazySingleton<EmployeeDirectoryService>(
+      () => EmployeeDirectoryService());
   getIt.registerFactory<AttendanceCubit>(
       () => AttendanceCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<AttendanceReportCubit>(
       () => AttendanceReportCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<SpecialSchedulesCubit>(
       () => SpecialSchedulesCubit(getIt<AttendanceRepository>()));
-  getIt.registerFactory<ExitSlipsCubit>(
-      () => ExitSlipsCubit(getIt<AttendanceRepository>()));
-  getIt.registerFactory<MarkJustificationsCubit>(
-      () => MarkJustificationsCubit(getIt<AttendanceRepository>()));
+  getIt.registerFactory<ExitSlipsCubit>(() => ExitSlipsCubit(
+        getIt<AttendanceRepository>(),
+        getIt<EmployeeDirectoryService>(),
+      ));
+  getIt.registerFactory<MarkJustificationsCubit>(() => MarkJustificationsCubit(
+        getIt<AttendanceRepository>(),
+        getIt<EmployeeDirectoryService>(),
+      ));
   getIt.registerFactory<BulkExportCubit>(
       () => BulkExportCubit(getIt<AttendanceRepository>()));
   getIt.registerFactory<DashboardCubit>(
@@ -48,7 +55,10 @@ void registerCubits() {
       repository: getIt<BiometricImportRepository>(),
       picker: getIt<BiometricFilePicker>()));
   getIt.registerLazySingleton<AppSessionCubit>(
-    () => AppSessionCubit(authRepository: getIt<AuthenticationRepository>()),
+    () => AppSessionCubit(
+      authRepository: getIt<AuthenticationRepository>(),
+      employeeDirectory: getIt<EmployeeDirectoryService>(),
+    ),
   );
   getIt.registerFactory<SplashCubit>(
     () => SplashCubit(authRepository: getIt<AuthenticationRepository>()),

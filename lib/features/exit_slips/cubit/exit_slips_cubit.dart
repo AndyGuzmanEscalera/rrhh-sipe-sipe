@@ -1,20 +1,31 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_catalog.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 part 'exit_slips_state.dart';
 
 class ExitSlipsCubit extends Cubit<ExitSlipsState> {
-  ExitSlipsCubit(this._repository) : super(const ExitSlipsState());
+  ExitSlipsCubit(this._repository, this._employeeDirectory)
+      : super(const ExitSlipsState());
 
   final AttendanceRepository _repository;
+  final EmployeeDirectoryService _employeeDirectory;
+  EmployeeDirectoryCatalog get employeeCatalog => _employeeDirectory.catalog;
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    await load();
+    await Future.wait([
+      load(),
+      _employeeDirectory.ensureLoaded(_repository),
+    ]);
   }
+
+  Future<void> refreshEmployeeCatalog() =>
+      _employeeDirectory.refresh(_repository);
 
   Future<void> load({int? page}) async {
     emit(state.copyWith(loading: true, error: ''));

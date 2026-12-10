@@ -204,7 +204,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
-            find.text('Indicadores del periodo', skipOffstage: false));
+            find.text('Reporte de asistencia', skipOffstage: false));
         await tester.pumpAndSettle();
         expect(find.byType(DataTable), findsOneWidget,
             reason:

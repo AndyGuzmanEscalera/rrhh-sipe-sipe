@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 import '../../../shared/widgets/employee_directory_field.dart';
 import '../../../shared/widgets/pickers/institutional_single_date_picker.dart';
@@ -50,6 +51,7 @@ Future<bool?> showAddExitSlipSheetDialog(
         adminMode: adminMode,
         adminAuthorizationId: adminExisting?.id,
         adminEmployeeId: adminExisting?.employeeId,
+        adminExisting: adminExisting,
       ),
     );
 
@@ -71,12 +73,14 @@ class _ExitSlipFormDialog extends StatefulWidget {
     this.adminMode = false,
     this.adminAuthorizationId,
     this.adminEmployeeId,
+    this.adminExisting,
   });
   final AttendanceEmployee? employee;
   final ServerExitAuthorization? existing;
   final bool adminMode;
   final String? adminAuthorizationId;
   final String? adminEmployeeId;
+  final AdminExitSlip? adminExisting;
 
   @override
   State<_ExitSlipFormDialog> createState() => _ExitSlipFormDialogState();
@@ -245,9 +249,13 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
               if (widget.adminMode && widget.adminEmployeeId == null)
                 EmployeeDirectoryField(
                   enabled: !_saving,
+                  includeEmployees: widget.adminExisting == null
+                      ? const []
+                      : [employeeAdminFromExitSlip(widget.adminExisting!)],
                   onSelected: (value) => setState(() {
-                    _employee =
-                        value == null ? null : attendanceEmployeeFromAdmin(value);
+                    _employee = value == null
+                        ? null
+                        : attendanceEmployeeFromAdmin(value);
                   }),
                 )
               else if (_employee != null) ...[
@@ -258,6 +266,15 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                   Text('CI ${_employee!.document}',
                       style: const TextStyle(
                           fontSize: 12, color: UiColors.textSecondary)),
+                if (widget.adminExisting != null &&
+                    !sl<EmployeeDirectoryService>()
+                        .catalog
+                        .items
+                        .any((row) => row.id == _employee!.id))
+                  const Text(
+                    'Funcionario no activo en el directorio actual.',
+                    style: TextStyle(fontSize: 11, color: UiColors.textMuted),
+                  ),
               ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

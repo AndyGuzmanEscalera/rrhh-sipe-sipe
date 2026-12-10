@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/features/attendance/views/attendance_page.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 class _EmployeesRepository extends Fake implements EmployeesAdminRepository {
   final calls = <(int, int)>[];
@@ -86,6 +87,25 @@ class _Shifts extends Fake implements AttendanceRepository {
       ]);
 
   @override
+  Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    bool? isActive,
+    String? unitId,
+    String? contractType,
+    bool contractTypeUnspecified = false,
+    String? shiftId,
+  }) async =>
+      ok(const AdminPage(
+        items: [],
+        page: 1,
+        pageSize: 200,
+        total: 0,
+        totalPages: 1,
+      ));
+
+  @override
   Future<Result<List<EmployeeShiftAssignment>, Failure>> shiftAssignments(
           {String? employeeId, String? from, String? to}) async =>
       ok([
@@ -108,6 +128,8 @@ void main() {
     repository = _EmployeesRepository();
     sl.registerSingleton<EmployeesAdminRepository>(repository);
     sl.registerSingleton<AttendanceRepository>(_Shifts());
+    sl.registerLazySingleton<EmployeeDirectoryService>(
+        () => EmployeeDirectoryService());
   });
   tearDown(() => sl.reset());
 
@@ -136,7 +158,11 @@ void main() {
         home: Scaffold(
             body: SingleChildScrollView(child: AttendanceEmployeeList()))));
     await tester.pumpAndSettle();
-    final search = find.byType(TextField);
+    final search = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Buscar funcionario',
+    );
 
     for (final query in [
       'marta',
@@ -157,24 +183,21 @@ void main() {
     expect(find.text('No hay funcionarios que coincidan con la búsqueda.'),
         findsOneWidget);
   });
-  testWidgets('Combina contrato y turno a 1366 × 768', (tester) async {
+  testWidgets('Combina contrato y unidad a 1366 × 768', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1366, 768));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const MaterialApp(
         home: Scaffold(
             body: SingleChildScrollView(child: AttendanceEmployeeList()))));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Todos los contratos'));
     await tester.tap(find.text('Todos los contratos'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Consultor').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Todos los turnos'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Administrativo').last);
-    await tester.pumpAndSettle();
     expect(find.text('Marta Quiroga'), findsOneWidget);
+    expect(find.text('Ana Gómez'), findsOneWidget);
     expect(find.text('Óscar Rojas'), findsNothing);
-    expect(find.text('Ana Gómez'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

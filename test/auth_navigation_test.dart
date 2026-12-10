@@ -20,6 +20,12 @@ import 'package:rrhh_sipe_sipe/features/authentication/sign_in/cubit/sign_in_cub
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'features/attendance/attendance_fixtures.dart';
 import 'package:rrhh_sipe_sipe/features/dashboard/cubit/dashboard_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/exit_slips/cubit/exit_slips_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/mark_justifications/cubit/mark_justifications_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/special_schedules/cubit/special_schedules_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/bulk_export/cubit/bulk_export_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/attendance/cubit/attendance_cubit.dart';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_service.dart';
 
 class _FakeAuthRepository extends Fake implements AuthenticationRepository {
   @override
@@ -65,6 +71,31 @@ class _AttendanceEmployees extends Fake implements EmployeesAdminRepository {
   }
 }
 
+void _registerAttendanceNavigationDeps() {
+  sl.registerLazySingleton<EmployeeDirectoryService>(
+      () => EmployeeDirectoryService());
+  sl.registerFactory<AttendanceCubit>(
+      () => AttendanceCubit(sl<AttendanceRepository>()));
+  sl.registerFactory<SpecialSchedulesCubit>(
+      () => SpecialSchedulesCubit(sl<AttendanceRepository>()));
+  sl.registerFactory<ExitSlipsCubit>(() => ExitSlipsCubit(
+        sl<AttendanceRepository>(),
+        sl<EmployeeDirectoryService>(),
+      ));
+  sl.registerFactory<MarkJustificationsCubit>(() => MarkJustificationsCubit(
+        sl<AttendanceRepository>(),
+        sl<EmployeeDirectoryService>(),
+      ));
+  sl.registerFactory<BulkExportCubit>(
+      () => BulkExportCubit(sl<AttendanceRepository>()));
+}
+
+Finder _employeeListSearchField() => find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Buscar funcionario',
+    );
+
 class _AttendanceRange extends Fake implements AttendanceRepository {
   @override
   Future<Result<List<WorkShift>, Failure>> workShifts() async => ok([
@@ -88,6 +119,25 @@ class _AttendanceRange extends Fake implements AttendanceRepository {
           'valid_from': '2020-01-01',
         }),
       ]);
+
+  @override
+  Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    bool? isActive,
+    String? unitId,
+    String? contractType,
+    bool contractTypeUnspecified = false,
+    String? shiftId,
+  }) async =>
+      ok(const AdminPage(
+        items: [],
+        page: 1,
+        pageSize: 200,
+        total: 0,
+        totalPages: 1,
+      ));
 
   final requests = <(String, String, String)>[];
   bool empty = false;
@@ -156,6 +206,7 @@ void main() {
     sl.registerFactory<SideMenuCubit>(SideMenuCubit.new);
     sl.registerSingleton<EmployeesAdminRepository>(employees);
     sl.registerSingleton<AttendanceRepository>(reports);
+    _registerAttendanceNavigationDeps();
     sl.registerFactory<DashboardCubit>(
         () => DashboardCubit(sl<AttendanceRepository>()));
     addTearDown(() async {
@@ -175,8 +226,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Cargo de prueba'), findsOneWidget);
     expect(find.textContaining('Unidad de prueba'), findsOneWidget);
-    await tester.ensureVisible(find.byType(TextField));
-    await tester.enterText(find.byType(TextField), '007');
+    await tester.ensureVisible(_employeeListSearchField());
+    await tester.enterText(_employeeListSearchField(), '007');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     // El listado se carga una vez y el filtro por CI se aplica localmente.
@@ -238,7 +289,12 @@ void main() {
     expect(returnedList, same(listContext));
     expect(Scrollable.of(returnedList).position.pixels, offset);
     expect(
-        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        tester
+            .widget<EditableText>(find.descendant(
+                of: _employeeListSearchField(),
+                matching: find.byType(EditableText)))
+            .controller
+            .text,
         '007');
     expect(employees.queries, [null]);
     expect(tester.takeException(), isNull);
@@ -258,6 +314,7 @@ void main() {
         () => SignInCubit(authRepository: repository));
     final attendance = _AttendanceRange();
     sl.registerSingleton<AttendanceRepository>(attendance);
+    _registerAttendanceNavigationDeps();
     sl.registerFactory<DashboardCubit>(
         () => DashboardCubit(sl<AttendanceRepository>()));
     session.onSignedIn(

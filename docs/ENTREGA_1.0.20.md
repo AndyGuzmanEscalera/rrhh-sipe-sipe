@@ -6,9 +6,9 @@ Actualizar esta tabla tras `git push` (los SHAs finales son los de `origin`).
 
 | Repositorio | Rama | SHA | Notas |
 |-------------|------|-----|--------|
-| API (`rrhh-sipe-sipe-api`) | `develop` | `d088a7da83160a9ad75c6d1266f3a10fa166f2b0` | Endpoint agregado Dashboard |
-| Frontend (`rrhh-sipe-sipe`) | `main` | *(commit de esta entrega)* | `pubspec.yaml` **1.0.20+1** |
-| Deploy (`rrh-sipesipe-deploy`) | `main` | *(tras `prepare_deploy.py`)* | **Release** `qa-d088a7da8316` |
+| API (`rrhh-sipe-sipe-api`) | `develop` | `d088a7db507c45709ebbbd749da210691219abee` | Endpoint agregado Dashboard |
+| Frontend (`rrhh-sipe-sipe`) | `main` | `232608d3d27943647fe61ab5c2d35cd245d4da41` | `pubspec.yaml` **1.0.20+1** |
+| Deploy (`rrh-sipesipe-deploy`) | `main` | *(commit de promote)* | **Release** `qa-d088a7db507c` |
 
 **Head Alembic:** `0012_rrhh_delivery_2_5` (sin migración nueva; solo consultas agregadas).
 
@@ -98,7 +98,7 @@ Actualizar esta tabla tras `git push` (los SHAs finales son los de `origin`).
 
 ## Despliegue
 
-### API (Debian) — solo si se publica release `qa-d088a7da8316`
+### API (Debian) — solo si se publica release `qa-d088a7db507c`
 
 ```bash
 cd /ruta/rrhh-api-deploy
@@ -129,8 +129,8 @@ cd C:\dev\rrhh_sipe_sipe_api
 git push origin develop
 cd C:\dev\rrhh_sipe_sipe_api_deploy
 git checkout main; git pull
-python scripts\prepare_deploy.py C:\dev\rrhh_sipe_sipe_api d088a7da83160a9ad75c6d1266f3a10fa166f2b0
-git add -A; git commit -m "Release qa-d088a7da8316 (dashboard overview, sin migracion)."
+python scripts\prepare_deploy.py --source C:\dev\rrhh_sipe_sipe_api --expected-source-sha d088a7db507c45709ebbbd749da210691219abee
+git add -A; git commit -m "Release qa-d088a7db507c (dashboard overview, sin migracion)."
 git push origin main
 ```
 

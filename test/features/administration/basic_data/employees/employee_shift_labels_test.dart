@@ -91,7 +91,7 @@ void main() {
         shiftSelection: 'otro',
         initialShiftSelection: 'viejo',
       ),
-      contains('vigencia'),
+      contains('inmediato'),
     );
   });
 }

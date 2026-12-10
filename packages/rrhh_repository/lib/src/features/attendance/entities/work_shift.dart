@@ -45,6 +45,19 @@ class WorkShift {
   final List<ShiftBlock> blocks;
 }
 
+class EmployeeShiftSnapshot {
+  const EmployeeShiftSnapshot({required this.shiftId, required this.shiftName});
+
+  factory EmployeeShiftSnapshot.fromJson(Map<String, dynamic> json) =>
+      EmployeeShiftSnapshot(
+        shiftId: json['shift_id'] as String,
+        shiftName: json['shift_name'] as String? ?? 'Turno',
+      );
+
+  final String shiftId;
+  final String shiftName;
+}
+
 class EmployeeShiftAssignment {
   EmployeeShiftAssignment.fromJson(Map<String, dynamic> json)
       : employeeId = json['funcionario_id_external'] as String,

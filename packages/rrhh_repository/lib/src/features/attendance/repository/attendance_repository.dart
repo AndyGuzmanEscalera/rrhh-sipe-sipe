@@ -95,11 +95,16 @@ class AttendanceRepository {
               .map(EmployeeShiftAssignment.fromJson)
               .toList());
 
-  Future<Result<void, Failure>> changeShift(String employeeId, String? shiftId,
+  Future<Result<EmployeeShiftSnapshot?, Failure>> changeShift(
+          String employeeId, String? shiftId,
           {String? effectiveFrom}) =>
       _read('changeShift', () async {
-        await _api.changeShift(employeeId, shiftId,
+        final body = await _api.changeShift(employeeId, shiftId,
             effectiveFrom: effectiveFrom);
+        final assignment = body['assignment'];
+        if (assignment == null) return null;
+        return EmployeeShiftSnapshot.fromJson(
+            Map<String, dynamic>.from(assignment as Map));
       });
 
   Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({

@@ -84,11 +84,8 @@ String? employeeShiftEffectiveFromHint({
   if (assigningFirst) {
     return 'La asignación del turno entra en vigencia de inmediato.';
   }
-  final tomorrow = DateTime.now().add(const Duration(days: 1));
-  final label =
-      '${tomorrow.day.toString().padLeft(2, '0')}/${tomorrow.month.toString().padLeft(2, '0')}/${tomorrow.year}';
   if (shiftSelection == employeeShiftNoneValue) {
-    return 'El retiro del turno entra en vigencia a partir del $label.';
+    return 'El retiro del turno entra en vigencia de inmediato.';
   }
-  return 'El cambio de turno entra en vigencia a partir del $label.';
+  return 'El cambio de turno entra en vigencia de inmediato.';
 }

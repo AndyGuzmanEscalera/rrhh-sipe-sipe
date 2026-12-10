@@ -206,8 +206,8 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     await result.when(
       ok: (employee) async {
         _createdEmployeeId = employee.id;
-        final shiftMessage =
-            await _persistShiftIfNeeded(employee.id, isCreate: createdId == null);
+        final shiftMessage = await _persistShiftIfNeeded(employee.id,
+            isCreate: createdId == null);
         if (isClosed) return;
         if (shiftMessage != null) {
           emit(
@@ -222,8 +222,9 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           );
           return;
         }
+        await _refreshShiftState(employee.id);
+        if (isClosed) return;
         emit(state.copyWith(
-          initialShiftSelection: state.shiftSelection,
           generalStatus: GeneralStatus.success,
           dialogMessage: const DialogMessage(
               title: 'Éxito', message: 'Funcionario registrado correctamente.'),
@@ -299,8 +300,9 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
           );
           return;
         }
+        await _refreshShiftState(entity.id);
+        if (isClosed) return;
         emit(state.copyWith(
-          initialShiftSelection: state.shiftSelection,
           generalStatus: GeneralStatus.success,
           dialogMessage: const DialogMessage(
               title: 'Éxito',
@@ -331,32 +333,51 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     if (state.shiftSelection == state.initialShiftSelection) return null;
 
     final removing = state.shiftSelection == employeeShiftNoneValue;
-    final hadAssignment = state.initialShiftSelection != employeeShiftNoneValue;
-    final changing = hadAssignment &&
-        !removing &&
-        state.shiftSelection != employeeShiftNoneValue;
-    final assigningFirst = !hadAssignment && !removing;
-
-    String? effectiveFrom;
-    if (!assigningFirst && (changing || removing || hadAssignment)) {
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      effectiveFrom =
-          '${tomorrow.year.toString().padLeft(4, '0')}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}';
-    }
-
     final shiftId = removing ? null : state.shiftSelection;
-    final result = await attendance.changeShift(
-      employeeId,
-      shiftId,
-      effectiveFrom: effectiveFrom,
-    );
+    final result = await attendance.changeShift(employeeId, shiftId);
     return result.when(
-      ok: (_) => null,
+      ok: (persisted) {
+        final expected = shiftId;
+        final actual = persisted?.shiftId;
+        if (expected == null && actual != null) {
+          return 'El turno no se retiró en RRHH.';
+        }
+        if (expected != null && actual != expected) {
+          return 'El servidor confirmó un turno distinto al seleccionado.';
+        }
+        return null;
+      },
       err: (failure) => FailureGeneric.message(
         failure: failure,
         messageResult: 'Error al asignar el turno',
       ),
     );
+  }
+
+  Future<void> _refreshShiftState(String employeeId) async {
+    final attendance = _attendanceRepository;
+    if (attendance == null || !state.shiftCatalogAvailable) return;
+    var shifts = state.shifts;
+    var assignments = state.assignments;
+    final catalog = await attendance.workShifts();
+    catalog.when(
+      ok: (items) => shifts = items,
+      err: (_) {},
+    );
+    final rows = await attendance.shiftAssignments(employeeId: employeeId);
+    rows.when(
+      ok: (value) => assignments = value,
+      err: (_) {},
+    );
+    final currentId = currentEmployeeShiftId(assignments, DateTime.now());
+    final selection =
+        currentId == null ? employeeShiftNoneValue : currentId;
+    emit(state.copyWith(
+      shifts: shifts,
+      assignments: assignments,
+      shiftSelection: selection,
+      initialShiftSelection: selection,
+    ));
   }
 
   List<repo.OrganizationalUnitAdmin> _unitsCatalog({

@@ -22,6 +22,7 @@ class EmployeesCubit extends Cubit<EmployeesState> {
   List<repo.EmployeeAdmin> _catalog = const [];
   String? _unitFilter;
   int _listRequest = 0;
+  bool _reloading = false;
   bool? _activeFilter = true;
   String? _contractTypeFilter;
   String? _shiftFilter;
@@ -44,11 +45,13 @@ class EmployeesCubit extends Cubit<EmployeesState> {
 
   String? get unitFilter => _unitFilter;
   Map<String, String> get units => {
+        if (_unitFilter != null) _unitFilter!: 'Unidad seleccionada',
         for (final row in _catalog)
           if (row.unitId != null) row.unitId!: row.unitName ?? row.unitId!,
       };
 
   Set<String> get assignedShiftIds => {
+        if (_shiftFilter != null && _shiftFilter != 'none') _shiftFilter!,
         for (final row in _catalog)
           if (row.assignedShiftId != null) row.assignedShiftId!,
       };
@@ -177,7 +180,8 @@ class EmployeesCubit extends Cubit<EmployeesState> {
   }
 
   Future<void> get() async {
-    if (isClosed) return;
+    if (isClosed || _reloading) return;
+    _reloading = true;
     final request = ++_listRequest;
     emit(state.copyWith(
       generalStatus: GeneralStatus.loading,
@@ -194,6 +198,7 @@ class EmployeesCubit extends Cubit<EmployeesState> {
           : await attendance.employeesDirectory(page: page, pageSize: 100);
       if (isClosed || request != _listRequest) return;
       if (result case Err(:final failure)) {
+        _reloading = false;
         emit(state.copyWith(
           generalStatus: GeneralStatus.error,
           dialogMessage: DialogMessage(
@@ -210,8 +215,8 @@ class EmployeesCubit extends Cubit<EmployeesState> {
       }
       if (page >= data.totalPages) break;
     }
+    _reloading = false;
     _catalog = catalog.values.toList();
-    if (!units.containsKey(_unitFilter)) _unitFilter = null;
     _showPage(page: state.page);
     emit(state.copyWith(
       generalStatus: GeneralStatus.success,

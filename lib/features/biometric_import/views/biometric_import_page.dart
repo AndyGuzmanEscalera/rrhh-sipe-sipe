@@ -1,3 +1,5 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -44,6 +46,8 @@ class BiometricImportView extends StatefulWidget {
 
 class _BiometricImportViewState extends State<BiometricImportView> {
   final _syncRangeKey = GlobalKey();
+  bool _refreshingDevices = false;
+  String _historyQuery = '';
 
   @override
   void initState() {
@@ -146,17 +150,29 @@ class _BiometricImportViewState extends State<BiometricImportView> {
       Text('Dispositivo de origen',
           style: Theme.of(context).textTheme.labelLarge),
       const SizedBox(height: 6),
-      DropdownButtonFormField<String>(
-        value: state.devices.contains(state.deviceId) ? state.deviceId : null,
-        decoration:
-            const InputDecoration(isDense: true, border: OutlineInputBorder()),
-        items: state.devices
-            .map((id) => DropdownMenuItem<String>(value: id, child: Text(id)))
-            .toList(),
-        onChanged: (value) {
-          if (value != null) cubit.setDevice(value);
-        },
-      ),
+      Row(children: [
+        Expanded(
+            child: DropdownButtonFormField<String>(
+          isExpanded: true,
+          value: state.devices.contains(state.deviceId) ? state.deviceId : null,
+          decoration: const InputDecoration(
+              isDense: true, border: OutlineInputBorder()),
+          items: state.devices
+              .map((id) => DropdownMenuItem<String>(value: id, child: Text(id)))
+              .toList(),
+          onChanged: (value) {
+            if (value != null) cubit.setDevice(value);
+          },
+        )),
+        const SizedBox(width: 8),
+        ListRefreshButton(
+            loading: _refreshingDevices,
+            onRefresh: () async {
+              setState(() => _refreshingDevices = true);
+              await cubit.loadDevices();
+              if (mounted) setState(() => _refreshingDevices = false);
+            }),
+      ]),
       const SizedBox(height: 16),
       Text('Columnas del archivo',
           style: Theme.of(context).textTheme.labelLarge),
@@ -242,24 +258,37 @@ class _BiometricImportViewState extends State<BiometricImportView> {
   Widget _history(BuildContext context, BiometricImportCubit cubit,
       BiometricImportState state) {
     final date = DateFormat('dd/MM/yyyy HH:mm');
+    final rows = state.history
+        .where((batch) => matchesListSearch(_historyQuery, [
+              batch.originLabel,
+              batch.statusLabel,
+              batch.sourceFileName,
+              if (batch.createdAt != null)
+                date.format(batch.createdAt!.toLocal()),
+            ]))
+        .toList();
     return AppSurface(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(
-        children: [
-          Expanded(
-              child: Text('Historial',
-                  style: Theme.of(context).textTheme.titleMedium)),
-          IconButton(
-              onPressed: state.historyLoading ? null : cubit.refreshHistory,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Actualizar historial'),
-        ],
+      Text('Historial', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      InstitutionalDateRangeField(
+        start: cubit.historyPeriod.start,
+        end: cubit.historyPeriod.end,
+        onChanged: cubit.changeHistoryPeriod,
       ),
+      const SizedBox(height: 8),
+      SearchableListToolbar(
+          label: 'Buscar en historial',
+          query: _historyQuery,
+          onChanged: (value) => setState(() => _historyQuery = value),
+          onRefresh: cubit.refreshHistory,
+          loading: state.historyLoading,
+          count: rows.length),
       const SizedBox(height: 12),
-      if (state.history.isEmpty && !state.historyLoading)
-        const Text('Todavía no hay importaciones ni sincronizaciones.')
+      if (rows.isEmpty && !state.historyLoading)
+        const Text('No hay importaciones ni sincronizaciones que coincidan.')
       else
-        for (final batch in state.history)
+        for (final batch in rows)
           ListTile(
             key: ValueKey('batch-${batch.id}'),
             dense: true,
@@ -275,23 +304,6 @@ class _BiometricImportViewState extends State<BiometricImportView> {
             trailing: Text(batch.statusLabel),
             onTap: () => cubit.openBatch(batch),
           ),
-      if (state.historyTotal > BiometricImportState.historyPageSize)
-        Wrap(children: [
-          TextButton(
-            onPressed: state.historyLoading || state.historyPage == 1
-                ? null
-                : () => cubit.refreshHistory(page: state.historyPage - 1),
-            child: const Text('Historial anterior'),
-          ),
-          TextButton(
-            onPressed: state.historyLoading ||
-                    state.historyPage * BiometricImportState.historyPageSize >=
-                        state.historyTotal
-                ? null
-                : () => cubit.refreshHistory(page: state.historyPage + 1),
-            child: const Text('Historial siguiente'),
-          ),
-        ]),
     ]));
   }
 
@@ -306,6 +318,10 @@ class _BiometricImportViewState extends State<BiometricImportView> {
             child: Text('Detalle del lote · ${batch.originLabel}',
                 style: Theme.of(context).textTheme.titleMedium),
           ),
+          ListRefreshButton(
+              loading: state.batchLoading,
+              onRefresh: () =>
+                  cubit.openBatch(batch, offset: state.batchOffset)),
           IconButton(
               onPressed: cubit.closeBatch,
               icon: const Icon(Icons.close),

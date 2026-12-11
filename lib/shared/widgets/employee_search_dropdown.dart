@@ -85,22 +85,33 @@ class _EmployeeSearchDropdownState extends State<EmployeeSearchDropdown> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (widget.loading)
-                      const LinearProgressIndicator()
-                    else if (failed) ...[
+                    if (widget.loading) const LinearProgressIndicator(),
+                    if (failed) ...[
                       const Text(
                           'No se pudo cargar la información de funcionarios.'),
-                      if (widget.onRefresh != null)
-                        TextButton(
-                            onPressed: widget.onRefresh,
-                            child: const Text('Reintentar')),
-                    ] else ...[
+                    ],
+                    if (failed &&
+                        widget.employees.isEmpty &&
+                        widget.onRefresh != null)
+                      IconButton(
+                          tooltip: 'Recargar listado',
+                          onPressed: widget.loading ? null : widget.onRefresh,
+                          icon: const Icon(Icons.refresh)),
+                    if (!widget.loading &&
+                        (widget.employees.isNotEmpty || !failed)) ...[
                       TextField(
                         controller: _query,
                         autofocus: true,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
+                          suffixIcon: widget.onRefresh == null
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Recargar listado',
+                                  onPressed: widget.onRefresh,
+                                  icon: const Icon(Icons.refresh),
+                                ),
                           labelText: 'Buscar por nombre, apellido o CI',
-                          prefixIcon: Icon(Icons.search),
+                          prefixIcon: const Icon(Icons.search),
                         ),
                         onSubmitted: (query) {
                           final matches =

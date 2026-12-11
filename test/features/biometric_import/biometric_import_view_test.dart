@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -47,7 +48,10 @@ void main() {
             'new_records': 40,
             'duplicate_records': 3,
             'error_records': 0,
-            'created_at': '2026-11-18T09:00:00Z',
+            'created_at': InstitutionalClock.currentMonth()
+                .start
+                .add(const Duration(hours: 12))
+                .toIso8601String(),
           })
         ];
       final cubit =

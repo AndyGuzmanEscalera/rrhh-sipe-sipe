@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -34,7 +35,7 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
   List<WorkShift> _shifts = const [];
   String _query = '';
   String? _error;
-  bool _busy = true;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
   }
 
   Future<void> _load() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -73,7 +75,10 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
     final result = await _repository.setShiftActive(shift.id, !shift.active);
     if (!mounted) return;
     await result.when(
-      ok: (_) => _load(),
+      ok: (_) async {
+        _busy = false;
+        await _load();
+      },
       err: (failure) async => setState(() {
         _busy = false;
         _error = failure.message;
@@ -86,10 +91,10 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
     final canManage = hasPermission(
         context.watch<AppSessionCubit>().state.userSession,
         Permissions.attendanceManage);
-    final visible = _shifts.where((shift) =>
-        '${shift.name} ${shift.description ?? ''}'
-            .toLowerCase()
-            .contains(_query));
+    final visible = _shifts
+        .where((shift) =>
+            matchesListSearch(_query, [shift.name, shift.description]))
+        .toList();
     return AppSurface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(
@@ -98,13 +103,14 @@ class _ShiftsPageState extends State<_ShiftCatalog> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                  width: 300,
-                  child: TextField(
-                    onChanged: (value) =>
-                        setState(() => _query = value.trim().toLowerCase()),
-                    decoration: const InputDecoration(
-                        labelText: 'Buscar turno',
-                        prefixIcon: Icon(Icons.search)),
+                  width: 420,
+                  child: SearchableListToolbar(
+                    label: 'Buscar turno',
+                    query: _query,
+                    onChanged: (value) => setState(() => _query = value),
+                    onRefresh: _load,
+                    loading: _busy,
+                    count: visible.length,
                   )),
               if (canManage)
                 FilledButton.icon(
@@ -322,8 +328,7 @@ class _ShiftFormState extends State<_ShiftForm> {
   @override
   Widget build(BuildContext context) {
     final resolved = _resolved();
-    final preview =
-        resolved == null ? null : buildShiftSummary(resolved);
+    final preview = resolved == null ? null : buildShiftSummary(resolved);
     final blockCount = _kind == ShiftScheduleKind.continuous ? 1 : 2;
     return AlertDialog(
       title: Text(widget.shift == null ? 'Nuevo turno' : 'Editar turno'),
@@ -342,8 +347,9 @@ class _ShiftFormState extends State<_ShiftForm> {
                         controller: _name,
                         maxLength: 200,
                         decoration: const InputDecoration(labelText: 'Nombre'),
-                        validator: (value) =>
-                            value!.trim().isEmpty ? 'Ingrese el nombre.' : null),
+                        validator: (value) => value!.trim().isEmpty
+                            ? 'Ingrese el nombre.'
+                            : null),
                     TextFormField(
                         controller: _description,
                         maxLength: 500,
@@ -383,9 +389,7 @@ class _ShiftFormState extends State<_ShiftForm> {
                       _ShiftBlockCard(
                         title: blockCount == 1
                             ? 'Jornada'
-                            : (i == 0
-                                ? 'Primera jornada'
-                                : 'Segunda jornada'),
+                            : (i == 0 ? 'Primera jornada' : 'Segunda jornada'),
                         entryController: _entries[i],
                         exitController: _exits[i],
                         toleranceController: _tolerances[i],
@@ -481,7 +485,8 @@ class _ScheduleKindCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-              color: selected ? UiColors.primary : UiColors.border, width: selected ? 1.5 : 1),
+              color: selected ? UiColors.primary : UiColors.border,
+              width: selected ? 1.5 : 1),
         ),
         child: InkWell(
           onTap: onTap,
@@ -501,7 +506,9 @@ class _ScheduleKindCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(description,
                     style: const TextStyle(
-                        fontSize: 11, color: UiColors.textSecondary, height: 1.25)),
+                        fontSize: 11,
+                        color: UiColors.textSecondary,
+                        height: 1.25)),
               ],
             ),
           ),
@@ -520,7 +527,9 @@ class _ShiftBlockCard extends StatelessWidget {
   });
 
   final String title;
-  final TextEditingController entryController, exitController, toleranceController;
+  final TextEditingController entryController,
+      exitController,
+      toleranceController;
   final bool exitEndsNextDay;
   final ValueChanged<bool> onExitEndsNextDayChanged;
 

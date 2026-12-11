@@ -7,7 +7,6 @@ class BulkExportState extends Equatable {
     this.history = const [],
     this.historyLoading = false,
     this.historyError = '',
-    this.hasMore = false,
     this.error = '',
     this.notice = '',
     this.dateFrom,
@@ -18,7 +17,7 @@ class BulkExportState extends Equatable {
   final bool loading;
   final BulkExportPreview? preview;
   final List<BulkExportJob> history;
-  final bool historyLoading, hasMore;
+  final bool historyLoading;
   final String historyError;
   final String error;
   final String notice;
@@ -31,7 +30,6 @@ class BulkExportState extends Equatable {
     BulkExportPreview? preview,
     List<BulkExportJob>? history,
     bool? historyLoading,
-    bool? hasMore,
     String? historyError,
     bool clearPreview = false,
     String? error,
@@ -46,7 +44,6 @@ class BulkExportState extends Equatable {
         history: history ?? this.history,
         historyLoading: historyLoading ?? this.historyLoading,
         historyError: historyError ?? this.historyError,
-        hasMore: hasMore ?? this.hasMore,
         error: error ?? this.error,
         notice: notice ?? this.notice,
         dateFrom: dateFrom ?? this.dateFrom,
@@ -61,7 +58,6 @@ class BulkExportState extends Equatable {
         history,
         historyLoading,
         historyError,
-        hasMore,
         error,
         notice,
         dateFrom,

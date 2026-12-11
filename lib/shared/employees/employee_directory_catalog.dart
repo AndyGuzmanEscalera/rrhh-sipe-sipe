@@ -40,8 +40,6 @@ class EmployeeDirectoryCatalog extends ChangeNotifier {
         error = '';
       },
       err: (failure) {
-        items = const [];
-        _loaded = false;
         error = failure.message;
       },
     );

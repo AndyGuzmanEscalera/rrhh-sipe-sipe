@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -81,38 +83,80 @@ class BulkExportCubit extends Cubit<BulkExportState> {
     );
   }
 
-  static const _pageSize = 25;
-  int _historyRequest = 0;
+  bool _refreshingHistory = false;
+  var historyPeriod = InstitutionalClock.currentMonth();
 
-  Future<void> loadHistory({bool more = false, bool polling = false}) async {
-    if (more && state.historyLoading) return;
-    final request = ++_historyRequest;
+  Future<void> setHistoryPeriod(DateTimeRange value) => _loadHistory(value);
+  Future<void> loadHistory() => _loadHistory(historyPeriod);
+
+  Future<void> _loadHistory(DateTimeRange period) async {
+    if (isClosed || _refreshingHistory) return;
+    _refreshingHistory = true;
     _poll?.cancel();
-    final offset = more ? state.history.length : 0;
-    final limit = polling
-        ? state.history.length.clamp(_pageSize, 100).toInt()
-        : _pageSize;
-    if (!polling) emit(state.copyWith(historyLoading: true, historyError: ''));
-    final result =
-        await _repository.bulkExportHistory(offset: offset, limit: limit);
-    if (isClosed || request != _historyRequest) return;
-    result.when(
-      ok: (jobs) {
-        final rows = more ? [...state.history, ...jobs] : jobs;
-        final unique = {for (final job in rows) job.id: job};
+    emit(state.copyWith(historyLoading: true, historyError: ''));
+    const limit = 100;
+    final rows = <String, BulkExportJob>{};
+    for (var offset = 0;; offset += limit) {
+      final result =
+          await _repository.bulkExportHistory(offset: offset, limit: limit);
+      if (isClosed) return;
+      final jobs = result.valueOrNull();
+      if (jobs == null) {
         emit(state.copyWith(
-            history: unique.values.toList(),
             historyLoading: false,
-            historyError: '',
-            hasMore: jobs.length == limit));
-      },
-      err: (failure) => emit(
-          state.copyWith(historyLoading: false, historyError: failure.message)),
-    );
-    if (state.history.any((job) => job.isActive)) {
-      _poll =
-          Timer(const Duration(seconds: 4), () => loadHistory(polling: true));
+            historyError: result.failureOrNull()!.message));
+        break;
+      }
+      var reachedEarlier = false;
+      for (final job in jobs) {
+        final stamp = job.createdAt;
+        final today = stamp == null
+            ? null
+            : InstitutionalClock.dateOnly(
+                InstitutionalClock.asInstitutionalTime(stamp));
+        if (today != null && today.isBefore(period.start) && !job.isActive) {
+          reachedEarlier = true;
+        } else if (job.isActive ||
+            today == null ||
+            !today.isAfter(period.end)) {
+          rows[job.id] = job;
+        }
+      }
+      if (jobs.length < limit || reachedEarlier) {
+        historyPeriod = period;
+        emit(state.copyWith(
+            history: rows.values.toList(), historyLoading: false));
+        break;
+      }
     }
+    _refreshingHistory = false;
+    _schedulePoll();
+  }
+
+  void _schedulePoll() {
+    if (state.history.any((job) => job.isActive)) {
+      _poll = Timer(const Duration(seconds: 4), _refreshActive);
+    }
+  }
+
+  Future<void> _refreshActive() async {
+    if (isClosed || _refreshingHistory) return;
+    _refreshingHistory = true;
+    emit(state.copyWith(historyLoading: true));
+    final active = state.history.where((job) => job.isActive).toList();
+    for (final job in active) {
+      final result = await _repository.bulkExportStatus(job.id);
+      if (isClosed) return;
+      final updated = result.valueOrNull();
+      if (updated != null) {
+        emit(state.copyWith(history: [
+          for (final row in state.history) row.id == updated.id ? updated : row,
+        ]));
+      }
+    }
+    _refreshingHistory = false;
+    emit(state.copyWith(historyLoading: false));
+    _schedulePoll();
   }
 
   Future<List<int>?> download(BulkExportJob job) async {

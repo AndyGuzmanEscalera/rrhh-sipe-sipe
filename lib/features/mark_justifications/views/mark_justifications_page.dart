@@ -1,3 +1,5 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -31,6 +33,8 @@ class _MarkJustificationsCatalog extends StatefulWidget {
 
 class _MarkJustificationsCatalogState
     extends State<_MarkJustificationsCatalog> {
+  String _query = '';
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +66,21 @@ class _MarkJustificationsCatalogState
           final canManage = hasPermission(
               context.watch<AppSessionCubit>().state.userSession,
               Permissions.attendanceManage);
+          final employees = {
+            for (final row in cubit.employeeCatalog.items) row.id: row.fullName
+          };
+          final shifts = {for (final row in state.shifts) row.id: row.name};
+          final rows = state.items
+              .where((row) =>
+                  (!state.onlyActive || row.isActive) &&
+                  matchesListSearch(_query, [
+                    row.reason,
+                    row.scopeLabel,
+                    row.scopeType,
+                    for (final id in row.shiftIds) shifts[id],
+                    for (final id in row.employeeIds) employees[id],
+                  ]))
+              .toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -70,9 +89,23 @@ class _MarkJustificationsCatalogState
                 onCreate: canManage ? () => _openForm(context, cubit) : null,
                 onFilter: cubit.filterActive,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              InstitutionalDateRangeField(
+                start: cubit.period.start,
+                end: cubit.period.end,
+                onChanged: (range) => cubit.setPeriod(range.start, range.end),
+              ),
+              const SizedBox(height: 8),
+              SearchableListToolbar(
+                  label: 'Motivo o destinatarios',
+                  query: _query,
+                  onChanged: (query) => setState(() => _query = query),
+                  onRefresh: cubit.load,
+                  loading: state.loading,
+                  count: rows.length),
+              const SizedBox(height: 12),
               _Body(
-                state: state,
+                state: state.copyWith(items: rows),
                 cubit: cubit,
                 canManage: canManage,
                 onEdit: (item) => _openForm(context, cubit, item),

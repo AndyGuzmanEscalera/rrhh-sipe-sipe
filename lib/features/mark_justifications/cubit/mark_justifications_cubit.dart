@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -14,11 +16,14 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
   final EmployeeDirectoryService _employeeDirectory;
   EmployeeDirectoryCatalog get employeeCatalog => _employeeDirectory.catalog;
   bool _initialized = false;
+  var period = InstitutionalClock.currentMonth();
+
+  Future<void> setPeriod(DateTime from, DateTime to) =>
+      _load(DateTimeRange(start: from, end: to));
 
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    emit(state.copyWith(loading: true));
     final shifts = await _repository.workShifts();
     shifts.when(
       ok: (rows) =>
@@ -35,23 +40,38 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
   Future<void> refreshEmployeeCatalog() =>
       _employeeDirectory.refresh(_repository);
 
-  Future<void> load() async {
-    final result = await _repository.listMarkJustifications(
-      active: state.onlyActive ? true : null,
-    );
-    if (isClosed) return;
-    result.when(
-      ok: (rows) =>
-          emit(state.copyWith(items: rows, loading: false, error: '')),
-      err: (failure) =>
-          emit(state.copyWith(loading: false, error: failure.message)),
-    );
+  Future<void> load() => _load(period);
+
+  Future<void> _load(DateTimeRange range) async {
+    if (isClosed || state.loading) return;
+    emit(state.copyWith(loading: true, error: ''));
+    const pageSize = 100;
+    final rows = <String, MarkJustification>{};
+    for (var page = 1;; page++) {
+      final result = await _repository.listMarkJustifications(
+        dateFrom: range.start,
+        dateTo: range.end,
+        page: page,
+        pageSize: pageSize,
+      );
+      if (isClosed) return;
+      final data = result.valueOrNull();
+      if (data == null) {
+        emit(state.copyWith(
+            loading: false, error: result.failureOrNull()!.message));
+        return;
+      }
+      for (final row in data) {
+        rows[row.id] = row;
+      }
+      if (data.length < pageSize) break;
+    }
+    period = range;
+    emit(state.copyWith(loading: false, items: rows.values.toList()));
   }
 
-  void filterActive(bool onlyActive) {
-    emit(state.copyWith(onlyActive: onlyActive));
-    load();
-  }
+  void filterActive(bool onlyActive) =>
+      emit(state.copyWith(onlyActive: onlyActive));
 
   Future<bool> save({
     MarkJustification? current,
@@ -75,14 +95,14 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
     );
     if (isClosed) return false;
     return result.when(
-      ok: (_) {
+      ok: (row) {
         emit(state.copyWith(
           saving: false,
+          items: _updatedItems(row),
           notice: current == null
               ? 'Justificativo registrado.'
               : 'Justificativo actualizado.',
         ));
-        load();
         return true;
       },
       err: (failure) {
@@ -98,9 +118,8 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
     final result = await _repository.voidMarkJustification(id);
     if (isClosed) return false;
     return result.when(
-      ok: (_) {
+      ok: (row) {
         emit(state.copyWith(saving: false, notice: 'Justificativo anulado.'));
-        load();
         return true;
       },
       err: (failure) {
@@ -108,6 +127,16 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
         return false;
       },
     );
+  }
+
+  List<MarkJustification> _updatedItems(MarkJustification row) {
+    final rows = state.items.where((item) => item.id != row.id).toList();
+    final end = DateTime(period.end.year, period.end.month, period.end.day + 1);
+    if (!row.endsAt.isBefore(period.start) && row.startsAt.isBefore(end)) {
+      rows.add(row);
+      rows.sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    }
+    return rows;
   }
 
   Future<int?> previewRecipientCount({

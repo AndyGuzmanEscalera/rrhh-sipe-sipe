@@ -1,3 +1,5 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -28,7 +30,9 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
   final BiometricFilePicker _picker;
   final Duration pollInterval;
   Timer? _syncTimer;
-  int _historyRequest = 0;
+  var historyPeriod = InstitutionalClock.currentMonth();
+
+  Future<void> changeHistoryPeriod(DateTimeRange value) => _loadHistory(value);
   int _detailRequest = 0;
 
   Future<void> initialize() async {
@@ -36,9 +40,13 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
   }
 
   // --- Dispositivos ---------------------------------------------------------
+  bool devicesLoading = false;
   Future<void> loadDevices() async {
+    if (isClosed || devicesLoading) return;
+    devicesLoading = true;
     final result = await _repository.devices();
     if (isClosed) return;
+    devicesLoading = false;
     result.when(
         ok: (items) => emit(state.copyWith(
             devices: items,
@@ -197,13 +205,16 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
 
   Future<void> synchronizePhotos() async {
     if (state.syncing) return;
-    emit(state.copyWith(syncing: true, generalStatus: GeneralStatus.initial,
+    emit(state.copyWith(
+        syncing: true,
+        generalStatus: GeneralStatus.initial,
         message: 'Sincronizando fotografías por CI vigente…'));
     final result = await _repository.synchronizePhotos();
     if (isClosed) return;
     result.when(
       ok: (batch) {
-        emit(state.copyWith(message: 'Sincronización de fotografías en curso.'));
+        emit(
+            state.copyWith(message: 'Sincronización de fotografías en curso.'));
         _pollPhotoSync(batch.id);
       },
       err: (failure) {
@@ -256,8 +267,9 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
       await result.when(
         ok: (batch) async {
           if (batch.isActive) {
-            emit(state.copyWith(message: 'Sincronizando fotografías: '
-                '${batch.newRecords}/${batch.receivedRecords}.'));
+            emit(state.copyWith(
+                message: 'Sincronizando fotografías: '
+                    '${batch.newRecords}/${batch.receivedRecords}.'));
             _pollPhotoSync(id);
             return;
           }
@@ -275,7 +287,8 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
             syncing: false,
             generalStatus: failed ? GeneralStatus.error : GeneralStatus.success,
             message: failed
-                ? batch.errorMessage ?? 'La sincronización de fotografías falló.'
+                ? batch.errorMessage ??
+                    'La sincronización de fotografías falló.'
                 : summary,
           ));
           await refreshHistory();
@@ -295,34 +308,58 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
   }
 
   // --- Historial y detalle --------------------------------------------------
-  Future<void> refreshHistory({int page = 1}) async {
-    final request = ++_historyRequest;
+  Future<void> refreshHistory() => _loadHistory(historyPeriod);
+
+  Future<void> _loadHistory(DateTimeRange period) async {
+    if (isClosed || state.historyLoading) return;
     emit(state.copyWith(historyLoading: true));
-    final result = await _repository.history(
-        page: page, pageSize: BiometricImportState.historyPageSize);
-    if (isClosed || request != _historyRequest) return;
-    result.when(
-      ok: (value) => emit(state.copyWith(
-          history: value.items,
-          historyLoading: false,
-          historyPage: page,
-          historyTotal: value.total,
-          lastImport:
-              page == 1 && value.items.isNotEmpty ? value.items.first : null,
-          clearLastImport: page == 1 && value.items.isEmpty)),
-      err: (failure) =>
-          emit(state.copyWith(historyLoading: false, message: failure.message)),
-    );
+    const limit = 100;
+    final rows = <String, BiometricImportBatch>{};
+    BiometricImportBatch? latest;
+    for (var page = 1;; page++) {
+      final result = await _repository.history(page: page, pageSize: limit);
+      if (isClosed) return;
+      final value = result.valueOrNull();
+      if (value == null) {
+        emit(state.copyWith(
+            historyLoading: false, message: result.failureOrNull()!.message));
+        return;
+      }
+      if (page == 1 && value.items.isNotEmpty) latest = value.items.first;
+      var earlier = false;
+      for (final row in value.items) {
+        final stamp = row.createdAt;
+        if (stamp == null) continue;
+        final date = InstitutionalClock.dateOnly(
+            InstitutionalClock.asInstitutionalTime(stamp));
+        if (date.isBefore(period.start)) {
+          earlier = true;
+        } else if (!date.isAfter(period.end)) {
+          rows[row.id] = row;
+        }
+      }
+      if (earlier || page * limit >= value.total || value.items.isEmpty) break;
+    }
+    historyPeriod = period;
+    emit(state.copyWith(
+      history: rows.values.toList(),
+      historyLoading: false,
+      lastImport: latest,
+      clearLastImport: latest == null,
+    ));
   }
 
   Future<void> openBatch(BiometricImportBatch batch, {int offset = 0}) async {
+    if (state.batchLoading && state.selectedBatch?.id == batch.id) return;
     final request = ++_detailRequest;
+    final reloading =
+        state.selectedBatch?.id == batch.id && state.batchOffset == offset;
     const pageSize = BiometricImportState.rawPageSize;
     emit(state.copyWith(
         selectedBatch: batch,
-        batchRecords: const [],
+        batchRecords: reloading ? state.batchRecords : const [],
         batchOffset: offset,
-        batchHasMore: false,
+        batchHasMore: reloading && state.batchHasMore,
         batchLoading: true));
     final result = await _repository.rawRecords(
         batchId: batch.id, limit: pageSize + 1, offset: offset);

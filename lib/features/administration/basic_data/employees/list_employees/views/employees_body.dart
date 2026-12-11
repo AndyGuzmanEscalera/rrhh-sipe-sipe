@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
@@ -10,7 +11,6 @@ import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/data_grid/app_data_grid.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/data_grid/app_data_grid_action.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/section_header.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../employee_detail/employee_detail_page.dart';
@@ -32,11 +32,6 @@ class EmployeesBody extends StatelessWidget {
             title: 'Funcionarios',
             subtitle: 'Personal institucional vinculado al sistema',
             actions: [
-              IconButton(
-                onPressed: cubit.get,
-                tooltip: 'Actualizar funcionarios',
-                icon: const Icon(Icons.refresh),
-              ),
               if (canManage)
                 ElevatedButton.icon(
                   onPressed: () {
@@ -60,9 +55,15 @@ class EmployeesBody extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          SearchField(
-            hint: 'Buscar por nombre, apellido o CI',
-            onChanged: cubit.filter,
+          BlocBuilder<EmployeesCubit, EmployeesState>(
+            builder: (context, state) => SearchableListToolbar(
+              label: 'Buscar por nombre, apellido o CI',
+              query: state.query,
+              onChanged: cubit.filter,
+              onRefresh: cubit.get,
+              loading: state.generalStatus == GeneralStatus.loading,
+              count: state.total,
+            ),
           ),
           const SizedBox(height: 20),
           BlocBuilder<EmployeesCubit, EmployeesState>(

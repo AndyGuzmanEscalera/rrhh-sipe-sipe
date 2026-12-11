@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +37,9 @@ class _BulkExportForm extends StatefulWidget {
 }
 
 class _BulkExportFormState extends State<_BulkExportForm> {
+  String _query = '';
+  String? _status;
+
   @override
   void initState() {
     super.initState();
@@ -76,6 +80,19 @@ class _BulkExportFormState extends State<_BulkExportForm> {
         final cubit = context.read<BulkExportCubit>();
         final from = state.dateFrom;
         final to = state.dateTo;
+        final date = DateFormat('dd/MM/yyyy');
+        final history = state.history
+            .where((job) =>
+                (_status == null || job.status == _status) &&
+                matchesListSearch(_query, [
+                  date.format(job.dateFrom),
+                  date.format(job.dateTo),
+                  job.contractFilters.isEmpty
+                      ? 'Todos'
+                      : job.contractFilters.join(' '),
+                  bulkExportStatusLabel(job.status),
+                ]))
+            .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -152,13 +169,33 @@ class _BulkExportFormState extends State<_BulkExportForm> {
               _PreviewCard(preview: state.preview!),
             ],
             const SizedBox(height: 16),
-            Row(children: [
-              const Expanded(child: Text('Historial de exportaciones')),
-              IconButton(
-                tooltip: 'Actualizar historial',
-                onPressed: state.historyLoading ? null : cubit.loadHistory,
-                icon: const Icon(Icons.refresh),
-              ),
+            const Text('Historial de exportaciones'),
+            const SizedBox(height: 8),
+            InstitutionalDateRangeField(
+                start: cubit.historyPeriod.start,
+                end: cubit.historyPeriod.end,
+                onChanged: cubit.setHistoryPeriod),
+            const SizedBox(height: 8),
+            SearchableListToolbar(
+                label: 'Periodo, contrato o estado',
+                query: _query,
+                onChanged: (value) => setState(() => _query = value),
+                onRefresh: cubit.loadHistory,
+                loading: state.historyLoading,
+                count: history.length),
+            Wrap(spacing: 8, children: [
+              for (final status in [
+                'pending',
+                'processing',
+                'completed',
+                'failed',
+                'expired'
+              ])
+                FilterChip(
+                    label: Text(bulkExportStatusLabel(status)),
+                    selected: _status == status,
+                    onSelected: (value) =>
+                        setState(() => _status = value ? status : null)),
             ]),
             if (state.historyLoading) const LinearProgressIndicator(),
             if (state.historyError.isNotEmpty) Text(state.historyError),
@@ -166,7 +203,7 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                 state.historyError.isEmpty &&
                 state.history.isEmpty)
               const Text('Aún no hay exportaciones solicitadas.'),
-            for (final job in state.history) ...[
+            for (final job in history) ...[
               const SizedBox(height: 8),
               _JobCard(
                 job: job,
@@ -183,13 +220,6 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                       },
               ),
             ],
-            if (state.hasMore)
-              TextButton(
-                onPressed: state.historyLoading
-                    ? null
-                    : () => cubit.loadHistory(more: true),
-                child: const Text('Ver más'),
-              ),
           ],
         );
       },

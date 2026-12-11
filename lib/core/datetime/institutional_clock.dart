@@ -6,10 +6,10 @@ class InstitutionalClock {
 
   static const _offset = Duration(hours: 4);
 
-  static DateTime now() {
-    final utc = DateTime.now().toUtc();
-    return utc.subtract(_offset);
-  }
+  static DateTime now() => asInstitutionalTime(DateTime.now());
+
+  static DateTime asInstitutionalTime(DateTime instant) =>
+      instant.toUtc().subtract(_offset);
 
   static DateTime dateOnly(DateTime value) =>
       DateTime(value.year, value.month, value.day);
@@ -46,6 +46,7 @@ class InstitutionalClock {
 
   static DateTimeRange previousWeek() {
     final monday = mondayOfWeek(today()).subtract(const Duration(days: 7));
-    return DateTimeRange(start: monday, end: monday.add(const Duration(days: 6)));
+    return DateTimeRange(
+        start: monday, end: monday.add(const Duration(days: 6)));
   }
 }

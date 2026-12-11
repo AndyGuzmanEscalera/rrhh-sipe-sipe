@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -15,27 +16,31 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
-    emit(state.copyWith(loading: true));
     final shifts = await _repository.workShifts();
     shifts.when(
-      ok: (rows) => emit(state.copyWith(
-          shifts: rows.where((shift) => shift.active).toList())),
+      ok: (rows) => emit(
+          state.copyWith(shifts: rows.where((shift) => shift.active).toList())),
       err: (_) {},
     );
-    await load();
-    if (!isClosed) emit(state.copyWith(loading: false));
+    final month = InstitutionalClock.currentMonth();
+    await _load(month.start, month.end);
   }
 
-  Future<void> load() async {
+  Future<void> load() => _load(state.from, state.to);
+
+  Future<void> _load(DateTime? from, DateTime? to) async {
+    if (isClosed || state.loading) return;
+    emit(state.copyWith(loading: true, error: ''));
     final result = await _repository.specialSchedules(
-      from: state.from == null ? null : _date(state.from!),
-      to: state.to == null ? null : _date(state.to!),
-      active: state.onlyActive ? true : null,
+      from: from == null ? null : _date(from),
+      to: to == null ? null : _date(to),
     );
     if (isClosed) return;
     result.when(
       ok: (rows) => emit(state.copyWith(
         schedules: rows,
+        from: from,
+        to: to,
         loading: false,
         error: '',
       )),
@@ -46,14 +51,9 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
     );
   }
 
-  void filter({DateTime? from, DateTime? to, bool? onlyActive}) {
-    emit(state.copyWith(
-      from: from ?? state.from,
-      to: to ?? state.to,
-      onlyActive: onlyActive ?? state.onlyActive,
-    ));
-    load();
-  }
+  void filterActive(bool value) => emit(state.copyWith(onlyActive: value));
+
+  Future<void> setPeriod(DateTime from, DateTime to) => _load(from, to);
 
   /// Guarda la jornada institucional (crea o actualiza según el identificador).
   Future<bool> save({
@@ -89,14 +89,14 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
         : await _repository.updateSpecialSchedule(current.id, values);
     if (isClosed) return false;
     return result.when(
-      ok: (_) {
+      ok: (value) {
         emit(state.copyWith(
           saving: false,
+          schedules: _updatedItems(value),
           notice: current == null
               ? 'Jornada institucional registrada.'
               : 'Jornada institucional actualizada.',
         ));
-        load();
         return true;
       },
       err: (failure) {
@@ -117,11 +117,11 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
       ok: (value) {
         emit(state.copyWith(
           saving: false,
+          schedules: _updatedItems(value),
           notice: value.isActive
               ? 'Jornada institucional activada.'
               : 'Jornada institucional desactivada.',
         ));
-        load();
         return true;
       },
       err: (failure) {
@@ -129,6 +129,19 @@ class SpecialSchedulesCubit extends Cubit<SpecialSchedulesState> {
         return false;
       },
     );
+  }
+
+  List<SpecialSchedule> _updatedItems(SpecialSchedule row) {
+    final rows = state.schedules.where((item) => item.id != row.id).toList();
+    final from = state.from == null ? null : _date(state.from!);
+    final to = state.to == null ? null : _date(state.to!);
+    final day = row.date.toString().substring(0, 10);
+    if ((from == null || day.compareTo(from) >= 0) &&
+        (to == null || day.compareTo(to) <= 0)) {
+      rows.add(row);
+      rows.sort((a, b) => b.date.compareTo(a.date));
+    }
+    return rows;
   }
 
   Future<void> loadHistory(String id) async {

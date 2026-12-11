@@ -1,3 +1,5 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -18,6 +20,8 @@ class ExitSlipsCubit extends Cubit<ExitSlipsState> {
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
+    final month = InstitutionalClock.currentMonth();
+    emit(state.copyWith(dateFrom: month.start, dateTo: month.end));
     await Future.wait([
       load(),
       _employeeDirectory.ensureLoaded(_repository),
@@ -27,51 +31,82 @@ class ExitSlipsCubit extends Cubit<ExitSlipsState> {
   Future<void> refreshEmployeeCatalog() =>
       _employeeDirectory.refresh(_repository);
 
+  List<AdminExitSlip> _catalog = const [];
+
   Future<void> load({int? page}) async {
-    emit(state.copyWith(loading: true, error: ''));
-    final target = page ?? state.page;
-    final result = await _repository.listAdminExitSlips(
-      page: target,
-      pageSize: state.pageSize,
-      search: state.search.isEmpty ? null : state.search,
-      dateFrom: state.dateFrom,
-      dateTo: state.dateTo,
-      reasonCode: state.reasonCode,
-      contractType: state.contractType,
-      includeVoided: state.includeVoided,
-    );
     if (isClosed) return;
-    result.when(
-      ok: (data) => emit(state.copyWith(
-        loading: false,
-        items: data.items,
-        page: data.page,
-        total: data.total,
-        totalPages: data.totalPages,
-      )),
-      err: (failure) =>
-          emit(state.copyWith(loading: false, error: failure.message)),
-    );
+    if (page != null) {
+      _apply(page);
+      return;
+    }
+    await _reload(state.dateFrom, state.dateTo);
   }
 
-  void setFilters({
-    String? search,
-    DateTime? dateFrom,
-    DateTime? dateTo,
-    String? reasonCode,
-    String? contractType,
-    bool? includeVoided,
-  }) {
+  Future<void> _reload(DateTime? from, DateTime? to) async {
+    if (state.loading || isClosed) return;
+    emit(state.copyWith(loading: true, error: ''));
+    final rows = <String, AdminExitSlip>{};
+    for (var current = 1;; current++) {
+      final result = await _repository.listAdminExitSlips(
+        page: current,
+        pageSize: 100,
+        includeVoided: true,
+        dateFrom: from,
+        dateTo: to,
+      );
+      if (isClosed) return;
+      final data = result.valueOrNull();
+      if (data == null) {
+        emit(state.copyWith(
+            loading: false,
+            error: result.failureOrNull()?.message ??
+                'No se pudo recargar el listado.'));
+        return;
+      }
+      for (final row in data.items) {
+        rows[row.id] = row;
+      }
+      if (current >= data.totalPages) break;
+    }
+    _catalog = rows.values.toList();
+    _apply(from == state.dateFrom && to == state.dateTo ? state.page : 1);
+    emit(state.copyWith(loading: false, dateFrom: from, dateTo: to));
+  }
+
+  void setFilters({String? search, bool? includeVoided}) {
+    emit(state.copyWith(search: search, includeVoided: includeVoided));
+    _apply(1);
+  }
+
+  Future<void> setPeriod(DateTime from, DateTime to) async {
+    if (state.loading || (from == state.dateFrom && to == state.dateTo)) return;
+    await _reload(from, to);
+  }
+
+  void _apply(int page) {
+    final filtered = _catalog
+        .where((row) =>
+            (state.includeVoided || row.isActive) &&
+            matchesListSearch(state.search, [
+              row.employeeName,
+              row.employeeCi,
+              row.reason,
+              row.detail,
+              row.observation,
+            ]))
+        .toList();
+    final pages =
+        (filtered.length / state.pageSize).ceil().clamp(1, filtered.length + 1);
+    final current = page.clamp(1, pages);
     emit(state.copyWith(
-      search: search ?? state.search,
-      dateFrom: dateFrom,
-      dateTo: dateTo,
-      reasonCode: reasonCode,
-      contractType: contractType,
-      includeVoided: includeVoided ?? state.includeVoided,
-      page: 1,
+      page: current,
+      totalPages: pages,
+      total: filtered.length,
+      items: filtered
+          .skip((current - 1) * state.pageSize)
+          .take(state.pageSize)
+          .toList(),
     ));
-    load();
   }
 
   Future<bool> voidSlip(String authorizationId) async {

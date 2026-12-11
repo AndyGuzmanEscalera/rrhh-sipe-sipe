@@ -14,8 +14,6 @@ class BiometricImportState extends Equatable implements StatusState {
       this.syncing = false,
       this.history = const [],
       this.historyLoading = false,
-      this.historyPage = 1,
-      this.historyTotal = 0,
       this.lastImport,
       this.selectedBatch,
       this.batchRecords = const [],
@@ -39,8 +37,6 @@ class BiometricImportState extends Equatable implements StatusState {
   final bool syncing;
   final List<BiometricImportBatch> history;
   final bool historyLoading;
-  final int historyPage;
-  final int historyTotal;
   final BiometricImportBatch? lastImport;
   final BiometricImportBatch? selectedBatch;
   final List<BiometricRawRecord> batchRecords;
@@ -51,7 +47,6 @@ class BiometricImportState extends Equatable implements StatusState {
   final String message;
   static const pageSize = 20;
   static const rawPageSize = 50;
-  static const historyPageSize = 20;
   int get totalPages =>
       ((result?.records.length ?? 0) / pageSize).ceil().clamp(1, 1 << 30);
   bool get readyToImport =>
@@ -82,8 +77,6 @@ class BiometricImportState extends Equatable implements StatusState {
           bool? syncing,
           List<BiometricImportBatch>? history,
           bool? historyLoading,
-          int? historyPage,
-          int? historyTotal,
           BiometricImportBatch? lastImport,
           bool clearLastImport = false,
           BiometricImportBatch? selectedBatch,
@@ -107,8 +100,6 @@ class BiometricImportState extends Equatable implements StatusState {
           syncing: syncing ?? this.syncing,
           history: history ?? this.history,
           historyLoading: historyLoading ?? this.historyLoading,
-          historyPage: historyPage ?? this.historyPage,
-          historyTotal: historyTotal ?? this.historyTotal,
           lastImport: clearLastImport ? null : (lastImport ?? this.lastImport),
           selectedBatch:
               clearBatch ? null : (selectedBatch ?? this.selectedBatch),
@@ -133,8 +124,6 @@ class BiometricImportState extends Equatable implements StatusState {
         syncing,
         history,
         historyLoading,
-        historyPage,
-        historyTotal,
         lastImport,
         selectedBatch,
         batchRecords,

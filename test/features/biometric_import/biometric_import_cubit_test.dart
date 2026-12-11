@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -189,7 +190,10 @@ BiometricImportBatch batchJson({
       'new_records': nuevos,
       'duplicate_records': duplicados,
       'error_records': errores,
-      'created_at': '2026-11-18T09:00:00Z',
+      'created_at': InstitutionalClock.currentMonth()
+          .start
+          .add(const Duration(hours: 12))
+          .toIso8601String(),
       'requested_start_date': '2026-11-18',
       'requested_end_date': '2026-11-18',
     });

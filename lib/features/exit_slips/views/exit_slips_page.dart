@@ -1,3 +1,5 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -27,20 +29,12 @@ class _ExitSlipsCatalog extends StatefulWidget {
 }
 
 class _ExitSlipsCatalogState extends State<_ExitSlipsCatalog> {
-  final _search = TextEditingController();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ExitSlipsCubit>().initialize();
     });
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
   }
 
   @override
@@ -71,9 +65,6 @@ class _ExitSlipsCatalogState extends State<_ExitSlipsCatalog> {
             children: [
               _Header(
                 state: state,
-                search: _search,
-                onRefresh: cubit.load,
-                onSearch: () => cubit.setFilters(search: _search.text.trim()),
                 onCreate: canManage
                     ? () async {
                         final saved = await showAddExitSlipSheetDialog(
@@ -83,9 +74,27 @@ class _ExitSlipsCatalogState extends State<_ExitSlipsCatalog> {
                         if (saved == true) cubit.load();
                       }
                     : null,
-                onFilterChanged: cubit.setFilters,
+                onFilterChanged: (value) =>
+                    cubit.setFilters(includeVoided: value),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              if (state.dateFrom != null && state.dateTo != null) ...[
+                InstitutionalDateRangeField(
+                  start: state.dateFrom!,
+                  end: state.dateTo!,
+                  onChanged: (range) => cubit.setPeriod(range.start, range.end),
+                ),
+                const SizedBox(height: 8),
+              ],
+              SearchableListToolbar(
+                label: 'Funcionario, CI o motivo',
+                query: state.search,
+                onChanged: (query) => cubit.setFilters(search: query),
+                onRefresh: cubit.load,
+                loading: state.loading,
+                count: state.total,
+              ),
+              const SizedBox(height: 12),
               _Body(state: state, cubit: cubit, canManage: canManage),
             ],
           );
@@ -96,26 +105,13 @@ class _ExitSlipsCatalogState extends State<_ExitSlipsCatalog> {
 class _Header extends StatelessWidget {
   const _Header({
     required this.state,
-    required this.search,
-    required this.onSearch,
-    required this.onRefresh,
     required this.onCreate,
     required this.onFilterChanged,
   });
 
   final ExitSlipsState state;
-  final TextEditingController search;
-  final VoidCallback onSearch;
-  final VoidCallback onRefresh;
   final VoidCallback? onCreate;
-  final void Function({
-    String? search,
-    DateTime? dateFrom,
-    DateTime? dateTo,
-    String? reasonCode,
-    String? contractType,
-    bool? includeVoided,
-  }) onFilterChanged;
+  final ValueChanged<bool> onFilterChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -132,31 +128,10 @@ class _Header extends StatelessWidget {
       style: TextStyle(color: UiColors.textSecondary),
     );
     final actions = [
-      SizedBox(
-        width: compact ? double.infinity : 240,
-        child: TextField(
-          controller: search,
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Funcionario, CI o motivo',
-            prefixIcon: const Icon(Icons.search, size: 18),
-            suffixIcon: IconButton(
-              onPressed: onSearch,
-              icon: const Icon(Icons.search, size: 18),
-            ),
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (_) => onSearch(),
-        ),
-      ),
-      IconButton(
-          tooltip: 'Actualizar papeletas',
-          onPressed: state.loading ? null : onRefresh,
-          icon: const Icon(Icons.refresh)),
       FilterChip(
         label: const Text('Incluir anuladas'),
         selected: state.includeVoided,
-        onSelected: (value) => onFilterChanged(includeVoided: value),
+        onSelected: onFilterChanged,
       ),
       if (onCreate != null)
         FilledButton.icon(

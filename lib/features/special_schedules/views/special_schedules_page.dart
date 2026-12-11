@@ -1,3 +1,6 @@
+import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
@@ -31,6 +34,8 @@ class _SpecialSchedulesCatalog extends StatefulWidget {
 }
 
 class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
+  String _query = '';
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +67,12 @@ class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
           final canManage = hasPermission(
               context.watch<AppSessionCubit>().state.userSession,
               Permissions.attendanceManage);
+          final rows = state.schedules
+              .where((row) =>
+                  (!state.onlyActive || row.isActive) &&
+                  matchesListSearch(
+                      _query, [row.reason, row.shiftType, row.date]))
+              .toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -69,9 +80,23 @@ class _SpecialSchedulesPageState extends State<_SpecialSchedulesCatalog> {
                 state: state,
                 onCreate: canManage ? () => _openForm(context, cubit) : null,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              InstitutionalDateRangeField(
+                start: state.from ?? InstitutionalClock.currentMonth().start,
+                end: state.to ?? InstitutionalClock.currentMonth().end,
+                onChanged: (range) => cubit.setPeriod(range.start, range.end),
+              ),
+              const SizedBox(height: 8),
+              SearchableListToolbar(
+                  label: 'Buscar jornada',
+                  query: _query,
+                  onChanged: (query) => setState(() => _query = query),
+                  onRefresh: cubit.load,
+                  loading: state.loading,
+                  count: rows.length),
+              const SizedBox(height: 12),
               _Body(
-                state: state,
+                state: state.copyWith(schedules: rows),
                 cubit: cubit,
                 onEdit: canManage
                     ? (schedule) => _openForm(context, cubit, schedule)
@@ -133,7 +158,7 @@ class _Header extends StatelessWidget {
         label: const Text('Solo activas'),
         selected: state.onlyActive,
         onSelected: (value) =>
-            context.read<SpecialSchedulesCubit>().filter(onlyActive: value),
+            context.read<SpecialSchedulesCubit>().filterActive(value),
       ),
       const SizedBox(width: 10),
       if (onCreate != null)

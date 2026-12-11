@@ -1,3 +1,4 @@
+import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -91,14 +92,6 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
       _loading = false;
       _error = error;
       if (error == null) {
-        if (_unit != null &&
-            !loaded.any((employee) => employee.unitId == _unit)) {
-          _unit = null;
-        }
-        if (_shift != 'none' &&
-            !loaded.any((row) => row.assignedShiftId == _shift)) {
-          _shift = null;
-        }
         _employees
           ..clear()
           ..addAll(loaded);
@@ -115,38 +108,18 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     });
   }
 
-  String _normalize(String value) => value
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u')
-      .replaceAll('ñ', 'n');
-
-  bool _matches(EmployeeAdmin employee, String query) {
-    final fields = [
-      employee.firstName,
-      employee.lastName,
-      employee.fullName,
-      employee.documentNumber ?? '',
-      employee.positionName ?? '',
-      employee.unitName ?? '',
-    ];
-    return fields.any((value) => _normalize(value).contains(query));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final query = _normalize(_query);
+    final query = _query;
     final units = {
+      if (_unit != null) _unit!: 'Unidad seleccionada',
       for (final employee in _employees)
         if (employee.unitId != null)
           employee.unitId!: employee.unitName ?? employee.unitId!,
     };
     final shifts = {
+      if (_shift != null && _shift != 'none') _shift!: 'Turno seleccionado',
       for (final employee in _employees)
         if (employee.assignedShiftId != null)
           employee.assignedShiftId!:
@@ -154,7 +127,16 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     };
     final filtered = (query.isEmpty
             ? _employees
-            : _employees.where((item) => _matches(item, query)).toList())
+            : _employees
+                .where((item) => matchesListSearch(query, [
+                      item.firstName,
+                      item.lastName,
+                      item.fullName,
+                      item.documentNumber,
+                      item.positionName,
+                      item.unitName
+                    ]))
+                .toList())
         .where((item) =>
             _contractType == null ||
             (_contractType == 'UNSPECIFIED'
@@ -254,18 +236,13 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         ),
       ]),
       const SizedBox(height: 10),
-      TextField(
+      SearchableListToolbar(
+        label: 'Buscar funcionario',
+        query: _query,
         onChanged: _search,
-        decoration: InputDecoration(
-          labelText: 'Buscar funcionario',
-          hintText: 'Nombre, apellidos, CI, cargo o unidad',
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: IconButton(
-            tooltip: 'Actualizar funcionarios',
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ),
+        onRefresh: _load,
+        loading: _loading,
+        count: filtered.length,
       ),
       const SizedBox(height: 10),
       if (_loading)

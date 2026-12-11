@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'package:rrhh_sipe_sipe/shared/employees/employee_search_normalize.dart';
 
 import 'package:rrhh_repository/rrhh_repository.dart' as repo;
 import 'package:rrhh_sipe_sipe/core/helpers/dialog_message.dart';
@@ -19,7 +19,8 @@ class EmployeesCubit extends Cubit<EmployeesState> {
 
   final repo.EmployeesAdminRepository _repository;
   final repo.AttendanceRepository? _attendanceRepository;
-  Timer? _searchDebounce;
+  List<repo.EmployeeAdmin> _catalog = const [];
+  String? _unitFilter;
   int _listRequest = 0;
   bool? _activeFilter = true;
   String? _contractTypeFilter;
@@ -41,81 +42,75 @@ class EmployeesCubit extends Cubit<EmployeesState> {
     );
   }
 
+  String? get unitFilter => _unitFilter;
+  Map<String, String> get units => {
+        for (final row in _catalog)
+          if (row.unitId != null) row.unitId!: row.unitName ?? row.unitId!,
+      };
+
+  Set<String> get assignedShiftIds => {
+        for (final row in _catalog)
+          if (row.assignedShiftId != null) row.assignedShiftId!,
+      };
+
   Future<void> filterActive(bool? isActive) async {
     _activeFilter = isActive;
-    _searchDebounce?.cancel();
-    await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
+    _showPage(page: 1);
   }
 
-  Future<void> filterContractType(String? contractType) async {
-    _contractTypeFilter = contractType;
-    _searchDebounce?.cancel();
-    await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
+  Future<void> filterContractType(String? value) async {
+    _contractTypeFilter = value;
+    _showPage(page: 1);
   }
 
-  Future<void> filterShift(String? shiftFilter) async {
-    _shiftFilter = shiftFilter;
-    _searchDebounce?.cancel();
-    await _loadList(search: state.query, page: 1, pageSize: state.pageSize);
+  Future<void> filterShift(String? value) async {
+    _shiftFilter = value;
+    _showPage(page: 1);
   }
 
-  Future<void> get() async {
-    await _loadList(
-      search: state.query,
-      page: state.page,
-      pageSize: state.pageSize,
-    );
+  void filterUnit(String? value) {
+    _unitFilter = value;
+    _showPage(page: 1);
   }
 
-  void filter(String query) {
-    _listRequest++;
-    emit(state.copyWith(query: query));
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      _loadList(search: query.trim(), page: 1, pageSize: state.pageSize);
-    });
-  }
+  void filter(String query) => _showPage(page: 1, query: query);
 
-  Future<void> changePage(int page) async {
-    await _loadList(search: state.query, page: page, pageSize: state.pageSize);
-  }
+  Future<void> changePage(int page) async => _showPage(page: page);
 
-  Future<void> changePageSize(int pageSize) async {
-    await _loadList(search: state.query, page: 1, pageSize: pageSize);
-  }
+  Future<void> changePageSize(int pageSize) async =>
+      _showPage(page: 1, pageSize: pageSize);
 
   void changeSelected(repo.EmployeeAdmin? selected) {
     emit(state.copyWith(selected: selected));
   }
 
-  Future<List<repo.EmployeeAdmin>> employeesMatchingFilters() async {
-    final attendance = _attendanceRepository;
-    if (attendance == null) return state.list;
-    final items = <repo.EmployeeAdmin>[];
-    var page = 1;
-    while (true) {
-      final result = await attendance.employeesDirectory(
-        page: page,
-        pageSize: 200,
-        search: state.query.isEmpty ? null : state.query,
-        isActive: _activeFilter,
-        contractType:
-            _contractTypeFilter == 'UNSPECIFIED' ? null : _contractTypeFilter,
-        contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
-        shiftId: _shiftFilter,
-      );
-      if (result case Err(:final failure)) {
-        throw FailureGeneric.message(
-          failure: failure,
-          messageResult: 'No se pudo listar funcionarios',
-        );
-      }
-      final data = result.valueOrNull()!;
-      items.addAll(data.items);
-      if (page >= data.totalPages) break;
-      page++;
-    }
-    return items;
+  List<repo.EmployeeAdmin> _matching(String query) => _catalog.where((row) {
+        final contract = row.contractType?.toUpperCase() ?? 'UNSPECIFIED';
+        final shift = row.assignedShiftId ?? 'none';
+        return (_activeFilter == null || row.isActive == _activeFilter) &&
+            (_contractTypeFilter == null || contract == _contractTypeFilter) &&
+            (_shiftFilter == null || shift == _shiftFilter) &&
+            (_unitFilter == null || row.unitId == _unitFilter) &&
+            employeeMatchesSearch(row, query);
+      }).toList();
+
+  Future<List<repo.EmployeeAdmin>> employeesMatchingFilters() async =>
+      _matching(state.query);
+
+  void _showPage({required int page, int? pageSize, String? query}) {
+    final search = query ?? state.query;
+    final size = pageSize ?? state.pageSize;
+    final rows = _matching(search);
+    final pages = (rows.length / size).ceil();
+    final current = page.clamp(1, pages == 0 ? 1 : pages);
+    emit(state.copyWith(
+      query: search,
+      page: current,
+      pageSize: size,
+      total: rows.length,
+      totalPages: pages,
+      list: rows.skip((current - 1) * size).take(size).toList(),
+    ));
   }
 
   Future<void> deleteLogically(repo.EmployeeAdmin item) async {
@@ -151,32 +146,18 @@ class EmployeesCubit extends Cubit<EmployeesState> {
 
     await result.when(
       ok: (updated) async {
-        final removesRow =
-            _activeFilter != null && updated.isActive != _activeFilter;
-        final total =
-            removesRow && state.total > 0 ? state.total - 1 : state.total;
-        final pages = (total / state.pageSize).ceil();
-        final previousPage = state.page;
-        final page = pages == 0 ? 1 : state.page.clamp(1, pages);
-        emit(
-          state.copyWith(
-            list: removesRow
-                ? state.list.where((entry) => entry.id != item.id).toList()
-                : state.list
-                    .map((entry) => entry.id == updated.id ? updated : entry)
-                    .toList(),
-            total: total,
-            totalPages: pages,
-            page: page,
-            generalStatus: GeneralStatus.success,
-            dialogMessage: DialogMessage(
-              message: isActive
-                  ? 'Funcionario activado correctamente.'
-                  : 'Funcionario desactivado correctamente.',
-            ),
+        _catalog = _catalog
+            .map((row) => row.id == updated.id ? updated : row)
+            .toList();
+        _showPage(page: state.page);
+        emit(state.copyWith(
+          generalStatus: GeneralStatus.success,
+          dialogMessage: DialogMessage(
+            message: isActive
+                ? 'Funcionario activado correctamente.'
+                : 'Funcionario desactivado correctamente.',
           ),
-        );
-        if (previousPage != page && total > 0) await get();
+        ));
       },
       err: (failure) async {
         emit(
@@ -195,86 +176,47 @@ class EmployeesCubit extends Cubit<EmployeesState> {
     );
   }
 
-  Future<void> _loadList({
-    required String search,
-    required int page,
-    required int pageSize,
-  }) async {
+  Future<void> get() async {
     if (isClosed) return;
     final request = ++_listRequest;
-    final isInitialLoad = state.list.isEmpty;
-    emit(
-      state.copyWith(
-        generalStatus: GeneralStatus.loading,
-        dialogMessage: DialogMessage(
-          message: 'Cargando funcionarios...',
-          showLoading: isInitialLoad,
-        ),
+    emit(state.copyWith(
+      generalStatus: GeneralStatus.loading,
+      dialogMessage: DialogMessage(
+        message: 'Cargando funcionarios...',
+        showLoading: _catalog.isEmpty,
       ),
-    );
-
+    ));
     final attendance = _attendanceRepository;
-    final result = attendance != null
-        ? await attendance.employeesDirectory(
-            page: page,
-            pageSize: pageSize,
-            search: search.isEmpty ? null : search,
-            isActive: _activeFilter,
-            contractType: _contractTypeFilter == 'UNSPECIFIED'
-                ? null
-                : _contractTypeFilter,
-            contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
-            shiftId: _shiftFilter,
-          )
-        : await _repository.list(
-            page: page,
-            pageSize: pageSize,
-            search: search.isEmpty ? null : search,
-            isActive: _activeFilter,
-            contractType: _contractTypeFilter == 'UNSPECIFIED'
-                ? null
-                : _contractTypeFilter,
-            contractTypeUnspecified: _contractTypeFilter == 'UNSPECIFIED',
-          );
-
-    if (isClosed || request != _listRequest) return;
-
-    result.when(
-      ok: (pageResult) {
-        emit(
-          state.copyWith(
-            list: pageResult.items,
-            page: pageResult.page,
-            pageSize: pageResult.pageSize,
-            total: pageResult.total,
-            totalPages: pageResult.totalPages,
-            generalStatus: GeneralStatus.success,
-            dialogMessage: const DialogMessage(
-              message: 'Funcionarios cargados',
-              showSuccess: false,
-            ),
-          ),
-        );
-      },
-      err: (failure) {
-        emit(
-          state.copyWith(
-            generalStatus: GeneralStatus.error,
-            dialogMessage: DialogMessage(
+    final catalog = <String, repo.EmployeeAdmin>{};
+    for (var page = 1;; page++) {
+      final result = attendance == null
+          ? await _repository.list(page: page, pageSize: 100)
+          : await attendance.employeesDirectory(page: page, pageSize: 100);
+      if (isClosed || request != _listRequest) return;
+      if (result case Err(:final failure)) {
+        emit(state.copyWith(
+          generalStatus: GeneralStatus.error,
+          dialogMessage: DialogMessage(
               message: FailureGeneric.message(
-                failure: failure,
-                messageResult: 'Error al cargar funcionarios',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  @override
-  Future<void> close() {
-    _searchDebounce?.cancel();
-    return super.close();
+            failure: failure,
+            messageResult: 'Error al cargar funcionarios',
+          )),
+        ));
+        return;
+      }
+      final data = result.valueOrNull()!;
+      for (final row in data.items) {
+        catalog[row.id] = row;
+      }
+      if (page >= data.totalPages) break;
+    }
+    _catalog = catalog.values.toList();
+    if (!units.containsKey(_unitFilter)) _unitFilter = null;
+    _showPage(page: state.page);
+    emit(state.copyWith(
+      generalStatus: GeneralStatus.success,
+      dialogMessage: const DialogMessage(
+          message: 'Funcionarios cargados', showSuccess: false),
+    ));
   }
 }

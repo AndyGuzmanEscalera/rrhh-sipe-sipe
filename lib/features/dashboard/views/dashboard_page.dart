@@ -11,7 +11,6 @@ import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/attendance/models/attendance_presentation.dart';
 import 'package:rrhh_sipe_sipe/features/dashboard/cubit/dashboard_cubit.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/empty_state.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/pickers/institutional_date_fields.dart';
 
 const _contractLabels = {
   'planta': 'Planta',
@@ -69,7 +68,6 @@ class DashboardPage extends StatelessWidget {
         final cubit = context.read<DashboardCubit>();
         final session = context.watch<AppSessionCubit>().state.userSession;
         final from = state.rangeStart;
-        final to = state.rangeEnd;
         final overview = state.overview;
 
         return LayoutBuilder(
@@ -88,8 +86,6 @@ class DashboardPage extends StatelessWidget {
                   compact: compact,
                   loading: state.loading,
                   from: from,
-                  to: to,
-                  onRangeApplied: cubit.applyRange,
                   onRefresh: state.loading ? null : cubit.refresh,
                 ),
                 if (state.error.isNotEmpty) ...[
@@ -109,7 +105,7 @@ class DashboardPage extends StatelessWidget {
                 else if (overview == null && state.error.isEmpty)
                   const EmptyState(
                     title: 'Sin datos del panel',
-                    message: 'Seleccione un periodo o actualice la vista.',
+                    message: 'Actualice la vista para cargar los indicadores.',
                     icon: Icons.space_dashboard_outlined,
                   )
                 else if (overview != null) ...[
@@ -181,12 +177,14 @@ class DashboardPage extends StatelessWidget {
                     leftFlex: 3,
                     left: _SectionCard(
                       title: 'Tendencia diaria de asistencia',
-                      subtitle: 'Normal, con incidencias y ausencias confirmadas',
+                      subtitle:
+                          'Normal, con incidencias y ausencias confirmadas',
                       child: SizedBox(
                         height: 260,
                         child: overview.dailyTrend.isEmpty
                             ? const _ChartEmpty(
-                                message: 'No hay tendencia diaria para el periodo.',
+                                message:
+                                    'No hay tendencia diaria para el periodo.',
                               )
                             : Column(
                                 children: [
@@ -207,7 +205,8 @@ class DashboardPage extends StatelessWidget {
                       child: SizedBox(
                         height: 260,
                         child: overview.byContract.isEmpty
-                            ? const _ChartEmpty(message: 'Sin datos de contrato.')
+                            ? const _ChartEmpty(
+                                message: 'Sin datos de contrato.')
                             : _ContractPieChart(items: overview.byContract),
                       ),
                     ),
@@ -291,16 +290,12 @@ class _DashboardHeader extends StatelessWidget {
     required this.compact,
     required this.loading,
     required this.from,
-    required this.to,
-    required this.onRangeApplied,
     required this.onRefresh,
   });
 
   final bool compact;
   final bool loading;
   final DateTime? from;
-  final DateTime? to;
-  final Future<void> Function(DateTimeRange range) onRangeApplied;
   final VoidCallback? onRefresh;
 
   @override
@@ -310,14 +305,8 @@ class _DashboardHeader extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (from != null && to != null)
-          InstitutionalDateRangeField(
-            start: from!,
-            end: to!,
-            compact: compact,
-            label: compact ? null : 'Periodo',
-            onChanged: onRangeApplied,
-          ),
+        if (from != null)
+          Text(MaterialLocalizations.of(context).formatMonthYear(from!)),
         IconButton(
           tooltip: 'Actualizar',
           onPressed: onRefresh,
@@ -665,8 +654,8 @@ class _DailyTrendChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     label,
-                    style: const TextStyle(
-                        fontSize: 9, color: UiColors.textMuted),
+                    style:
+                        const TextStyle(fontSize: 9, color: UiColors.textMuted),
                   ),
                 );
               },
@@ -787,8 +776,8 @@ class _HorizontalBarList extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(emptyMessage,
-              style: const TextStyle(
-                  color: UiColors.textSecondary, fontSize: 13)),
+              style:
+                  const TextStyle(color: UiColors.textSecondary, fontSize: 13)),
         ),
       );
     }
@@ -879,13 +868,12 @@ class _TimeTotalsBarChart extends StatelessWidget {
               getTitlesWidget: (value, _) {
                 if (value <= 0) {
                   return const Text('0:00',
-                      style:
-                          TextStyle(fontSize: 9, color: UiColors.textMuted));
+                      style: TextStyle(fontSize: 9, color: UiColors.textMuted));
                 }
                 return Text(
                   _formatDurationSeconds(value.toInt()),
-                  style: const TextStyle(
-                      fontSize: 9, color: UiColors.textMuted),
+                  style:
+                      const TextStyle(fontSize: 9, color: UiColors.textMuted),
                 );
               },
             ),
@@ -1021,7 +1009,8 @@ class _BiometricSection extends StatelessWidget {
                 if (finished != null)
                   _BiometricRow(label: 'Finalizado', value: finished),
                 if (records != null)
-                  _BiometricRow(label: 'Registros recibidos', value: '$records'),
+                  _BiometricRow(
+                      label: 'Registros recibidos', value: '$records'),
                 if (errorMessage != null && errorMessage.isNotEmpty)
                   _BiometricRow(
                     label: 'Detalle',

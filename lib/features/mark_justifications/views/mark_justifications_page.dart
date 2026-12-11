@@ -29,7 +29,8 @@ class _MarkJustificationsCatalog extends StatefulWidget {
       _MarkJustificationsCatalogState();
 }
 
-class _MarkJustificationsCatalogState extends State<_MarkJustificationsCatalog> {
+class _MarkJustificationsCatalogState
+    extends State<_MarkJustificationsCatalog> {
   @override
   void initState() {
     super.initState();
@@ -66,9 +67,7 @@ class _MarkJustificationsCatalogState extends State<_MarkJustificationsCatalog> 
             children: [
               _Header(
                 state: state,
-                onCreate: canManage
-                    ? () => _openForm(context, cubit)
-                    : null,
+                onCreate: canManage ? () => _openForm(context, cubit) : null,
                 onFilter: cubit.filterActive,
               ),
               const SizedBox(height: 18),
@@ -180,7 +179,8 @@ class _Body extends StatelessWidget {
     if (state.items.isEmpty) {
       return const EmptyState(
         title: 'Sin justificativos',
-        message: 'Registre un justificativo para cubrir omisiones de marcación.',
+        message:
+            'Registre un justificativo para cubrir omisiones de marcación.',
         icon: Icons.verified_outlined,
       );
     }
@@ -211,7 +211,10 @@ class _Body extends StatelessWidget {
                             fontSize: 12, color: UiColors.textSecondary),
                       ),
                       const SizedBox(height: 4),
-                      Text(item.scopeLabel,
+                      Text(
+                          item.recipientCount == null
+                              ? item.scopeLabel
+                              : '${item.scopeLabel} · ${item.recipientCount} destinatarios al guardar',
                           style: const TextStyle(
                               fontSize: 12, color: UiColors.textMuted)),
                     ],

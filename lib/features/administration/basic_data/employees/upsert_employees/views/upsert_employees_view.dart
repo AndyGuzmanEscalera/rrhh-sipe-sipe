@@ -208,8 +208,7 @@ class UpsertEmployeesBody extends StatelessWidget {
         final session = context.watch<AppSessionCubit?>()?.state.userSession;
         final canManageShifts =
             hasPermission(session, Permissions.attendanceManage);
-        final canAssignShift =
-            canManageShifts && state.shiftCatalogAvailable;
+        final canAssignShift = canManageShifts && state.shiftCatalogAvailable;
         final shiftEffectiveHint = employeeShiftEffectiveFromHint(
           shiftSelection: state.shiftSelection,
           initialShiftSelection: state.initialShiftSelection,
@@ -238,8 +237,7 @@ class UpsertEmployeesBody extends StatelessWidget {
             final positionId = inherited.position.get();
             if (unitId == null || positionId == null) return;
 
-            final shiftValue =
-                inherited.shift.get() ?? employeeShiftNoneValue;
+            final shiftValue = inherited.shift.get() ?? employeeShiftNoneValue;
             upsertCubit.selectShift(shiftValue);
 
             if (isCreate) {
@@ -331,8 +329,8 @@ class UpsertEmployeesBody extends StatelessWidget {
                           value: shift.id,
                         ),
                     ],
-                    onChanged: (option) => upsertCubit.selectShift(
-                        option.value ?? employeeShiftNoneValue),
+                    onChanged: (option) => upsertCubit
+                        .selectShift(option.value ?? employeeShiftNoneValue),
                   ),
                   if (state.selectedShift != null)
                     Container(
@@ -389,9 +387,11 @@ class UpsertEmployeesBody extends StatelessWidget {
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
                       'La asignación de turnos requiere permiso de gestión de asistencia (rrhh.manage).',
-                      style: TextStyle(fontSize: 12, color: UiColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 12, color: UiColors.textSecondary),
                     ),
                   ),
+                const SizedBox(height: 12),
                 AppDropdown<String>(
                   controller: inherited.unit,
                   label: 'Unidad',

@@ -32,6 +32,11 @@ class EmployeesBody extends StatelessWidget {
             title: 'Funcionarios',
             subtitle: 'Personal institucional vinculado al sistema',
             actions: [
+              IconButton(
+                onPressed: cubit.get,
+                tooltip: 'Actualizar funcionarios',
+                icon: const Icon(Icons.refresh),
+              ),
               if (canManage)
                 ElevatedButton.icon(
                   onPressed: () {
@@ -56,54 +61,98 @@ class EmployeesBody extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           SearchField(
-            hint: 'Buscar funcionario, cargo o unidad',
+            hint: 'Buscar por nombre, apellido o CI',
             onChanged: cubit.filter,
           ),
           const SizedBox(height: 20),
-          AdminActiveFilter(onChanged: cubit.filterActive),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String?>(
-            value: cubit.contractTypeFilter,
-            decoration: const InputDecoration(labelText: 'Tipo de contrato'),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('Todos')),
-              DropdownMenuItem(value: 'PLANTA', child: Text('Planta')),
-              DropdownMenuItem(value: 'CONSULTOR', child: Text('Consultor')),
-              DropdownMenuItem(value: 'EVENTUAL', child: Text('Eventual')),
-              DropdownMenuItem(value: 'UNSPECIFIED', child: Text('Sin especificar')),
-            ],
-            onChanged: cubit.filterContractType,
-          ),
-          const SizedBox(height: 12),
           BlocBuilder<EmployeesCubit, EmployeesState>(
-            buildWhen: (previous, current) =>
-                previous.shiftCatalog != current.shiftCatalog,
             builder: (context, state) {
-              if (state.shiftCatalog.isEmpty) return const SizedBox.shrink();
-              return Column(
-                children: [
-                  DropdownButtonFormField<String?>(
-                    value: cubit.shiftFilter,
-                    decoration:
-                        const InputDecoration(labelText: 'Turno asignado'),
-                    items: [
-                      const DropdownMenuItem(
-                          value: null, child: Text('Todos los turnos')),
-                      const DropdownMenuItem(
-                          value: 'none', child: Text('Sin turno asignado')),
-                      for (final shift in state.shiftCatalog)
-                        DropdownMenuItem(
-                          value: shift.id,
-                          child: Text(shift.name),
-                        ),
-                    ],
-                    onChanged: cubit.filterShift,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              );
+              final shiftNames = {
+                for (final shift in state.shiftCatalog) shift.id: shift.name,
+              };
+              final shifts = {...shiftNames.keys, ...cubit.assignedShiftIds};
+              return LayoutBuilder(builder: (context, box) {
+                final columns = box.maxWidth >= 820
+                    ? 4
+                    : box.maxWidth >= 440
+                        ? 2
+                        : 1;
+                final width = (box.maxWidth - (columns - 1) * 10) / columns;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    SizedBox(
+                        width: width,
+                        child:
+                            AdminActiveFilter(onChanged: cubit.filterActive)),
+                    SizedBox(
+                        width: width,
+                        child: DropdownButtonFormField<String?>(
+                          isExpanded: true,
+                          value: cubit.contractTypeFilter,
+                          decoration: const InputDecoration(
+                              labelText: 'Tipo de contrato'),
+                          items: const [
+                            DropdownMenuItem(value: null, child: Text('Todos')),
+                            DropdownMenuItem(
+                                value: 'PLANTA', child: Text('Planta')),
+                            DropdownMenuItem(
+                                value: 'CONSULTOR', child: Text('Consultor')),
+                            DropdownMenuItem(
+                                value: 'EVENTUAL', child: Text('Eventual')),
+                            DropdownMenuItem(
+                                value: 'UNSPECIFIED',
+                                child: Text('Sin especificar')),
+                          ],
+                          onChanged: cubit.filterContractType,
+                        )),
+                    SizedBox(
+                        width: width,
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          value: cubit.unitFilter,
+                          decoration: const InputDecoration(
+                              labelText: 'Unidad organizacional'),
+                          items: [
+                            const DropdownMenuItem(
+                                child: Text('Todas las unidades')),
+                            for (final unit in cubit.units.entries)
+                              DropdownMenuItem(
+                                  value: unit.key,
+                                  child: Text(unit.value,
+                                      overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: cubit.filterUnit,
+                        )),
+                    SizedBox(
+                        width: width,
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          value: cubit.shiftFilter,
+                          decoration: const InputDecoration(
+                              labelText: 'Turno asignado'),
+                          items: [
+                            const DropdownMenuItem(
+                                child: Text('Todos los turnos')),
+                            const DropdownMenuItem(
+                                value: 'none',
+                                child: Text('Sin turno asignado')),
+                            for (final shift in shifts)
+                              DropdownMenuItem(
+                                  value: shift,
+                                  child: Text(
+                                      shiftNames[shift] ?? 'Turno asignado',
+                                      overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: cubit.filterShift,
+                        )),
+                  ],
+                );
+              });
             },
           ),
+          const SizedBox(height: 12),
           BlocBuilder<EmployeesCubit, EmployeesState>(
             builder: (context, state) {
               final isLoading = state.generalStatus == GeneralStatus.loading &&

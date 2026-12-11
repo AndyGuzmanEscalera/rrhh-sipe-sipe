@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/core/app/app_identity.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/features/home/side_menu/cubit/side_menu_cubit.dart';
@@ -100,7 +102,19 @@ class MainScreenPage extends StatelessWidget {
                             icon: const Icon(Icons.menu_rounded)),
                         const SizedBox(width: 12)
                       ],
-                      if (desktop) ...[
+                      if (attendanceEmployeeId != null)
+                        IconButton(
+                          tooltip: 'Volver a funcionarios',
+                          icon: const Icon(Icons.arrow_back),
+                          onPressed: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go(Routes.attendance);
+                            }
+                          },
+                        ),
+                      if (desktop || attendanceEmployeeId != null) ...[
                         // Escudo oficial, discreto, junto al título del módulo.
                         const OfficialLogo(compact: true, width: 30),
                         const SizedBox(width: 12),
@@ -109,12 +123,16 @@ class MainScreenPage extends StatelessWidget {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            Text(selected.label,
+                            Text(
+                                attendanceEmployeeId != null
+                                    ? 'Reporte de asistencia'
+                                    : selected.label,
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleLarge
                                     ?.copyWith(fontSize: 20)),
-                            if (!compact) const Text(AppIdentity.name),
+                            if (!compact || attendanceEmployeeId != null)
+                              const Text(AppIdentity.name),
                           ])),
                       IconButton(
                           tooltip: 'Mi cuenta',
@@ -178,9 +196,9 @@ class _ContentArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (menu) {
         MenuEnum.dashboard => BlocProvider(
-              create: (_) => sl<DashboardCubit>()..initialize(),
-              child: const DashboardPage(),
-            ),
+            create: (_) => sl<DashboardCubit>()..initialize(),
+            child: const DashboardPage(),
+          ),
         MenuEnum.biometricImport => const BiometricImportPage(),
         MenuEnum.attendance => AttendancePage(employeeId: attendanceEmployeeId),
         MenuEnum.employees => const EmployeesPage(),

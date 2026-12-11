@@ -86,7 +86,8 @@ class BiometricSync {
   final DateTime? createdAt, startedAt, finishedAt;
   final int downloaded, newRecords;
   final String? errorMessage;
-  bool get isActive => status == 'queued' || status == 'running';
+  bool get isActive =>
+      const {'pending', 'processing', 'queued', 'running'}.contains(status);
 }
 
 class AttendancePeriod {
@@ -315,12 +316,11 @@ class ServerAttendanceDay {
         justificationObservation = j['justification_observation'] as String?,
         markJustificationObservation =
             j['mark_justification_observation'] as String?,
-        biometricJustifiedKinds = List.unmodifiable(
-            _rows(j['events'])
-                .where((event) => event['biometric_justified'] == true)
-                .map((event) =>
-                    ((event['expected'] as Map?)?['kind'] as String?) ?? '')
-                .where((kind) => kind.isNotEmpty));
+        biometricJustifiedKinds = List.unmodifiable(_rows(j['events'])
+            .where((event) => event['biometric_justified'] == true)
+            .map((event) =>
+                ((event['expected'] as Map?)?['kind'] as String?) ?? '')
+            .where((kind) => kind.isNotEmpty));
 
   static List<ServerExitAuthorization> _exitAuthorizations(AttendanceJson j) {
     final rows = _rows(j['exit_authorizations']);
@@ -334,6 +334,7 @@ class ServerAttendanceDay {
           Map<String, dynamic>.from(j['exit_authorization'] as Map))
     ];
   }
+
   static List<num> _entryTolerances(AttendanceJson json) {
     final schedule = json['schedule'] as Map?;
     final parameters = json['parameters_snapshot'] as Map?;
@@ -554,6 +555,7 @@ class MarkJustification {
         endsAt = DateTime.parse(j['ends_at'] as String),
         reason = j['reason'] as String,
         scopeType = j['scope_type'] as String,
+        recipientCount = (j['recipient_count'] as num?)?.toInt(),
         shiftIds = List.unmodifiable(_strings(j['shift_ids'])),
         employeeIds = List.unmodifiable(_strings(j['employee_ids'])),
         isActive = j['is_active'] as bool? ?? true,
@@ -566,6 +568,7 @@ class MarkJustification {
   final DateTime endsAt;
   final String reason;
   final String scopeType;
+  final int? recipientCount;
   final List<String> shiftIds;
   final List<String> employeeIds;
   final bool isActive;
@@ -656,6 +659,7 @@ class BulkExportJob {
   final DateTime? finishedAt;
   final DateTime? expiresAt;
 
-  bool get isActive => status == 'queued' || status == 'running';
+  bool get isActive =>
+      const {'pending', 'processing', 'queued', 'running'}.contains(status);
   bool get isCompleted => status == 'completed';
 }

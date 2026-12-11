@@ -72,6 +72,7 @@ class _ExitSlipsCatalogState extends State<_ExitSlipsCatalog> {
               _Header(
                 state: state,
                 search: _search,
+                onRefresh: cubit.load,
                 onSearch: () => cubit.setFilters(search: _search.text.trim()),
                 onCreate: canManage
                     ? () async {
@@ -97,6 +98,7 @@ class _Header extends StatelessWidget {
     required this.state,
     required this.search,
     required this.onSearch,
+    required this.onRefresh,
     required this.onCreate,
     required this.onFilterChanged,
   });
@@ -104,6 +106,7 @@ class _Header extends StatelessWidget {
   final ExitSlipsState state;
   final TextEditingController search;
   final VoidCallback onSearch;
+  final VoidCallback onRefresh;
   final VoidCallback? onCreate;
   final void Function({
     String? search,
@@ -135,17 +138,21 @@ class _Header extends StatelessWidget {
           controller: search,
           decoration: InputDecoration(
             isDense: true,
-            hintText: 'Buscar funcionario…',
+            hintText: 'Funcionario, CI o motivo',
             prefixIcon: const Icon(Icons.search, size: 18),
             suffixIcon: IconButton(
               onPressed: onSearch,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: const Icon(Icons.search, size: 18),
             ),
             border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => onSearch(),
         ),
       ),
+      IconButton(
+          tooltip: 'Actualizar papeletas',
+          onPressed: state.loading ? null : onRefresh,
+          icon: const Icon(Icons.refresh)),
       FilterChip(
         label: const Text('Incluir anuladas'),
         selected: state.includeVoided,
@@ -283,9 +290,8 @@ class _Body extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Anular',
-                        onPressed: state.saving
-                            ? null
-                            : () => cubit.voidSlip(slip.id),
+                        onPressed:
+                            state.saving ? null : () => cubit.voidSlip(slip.id),
                         icon: const Icon(Icons.cancel_outlined, size: 19),
                       ),
                     ],

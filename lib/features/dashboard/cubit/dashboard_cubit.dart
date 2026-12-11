@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
@@ -11,22 +10,20 @@ class DashboardCubit extends Cubit<DashboardState> {
 
   final AttendanceRepository _repository;
 
-  Future<void> initialize() async {
-    final month = InstitutionalClock.currentMonth();
-    emit(state.copyWith(
-      rangeStart: month.start,
-      rangeEnd: month.end,
-    ));
-    await load();
-  }
+  Future<void> initialize() => load();
 
   Future<void> load({bool refresh = false}) async {
-    final from = state.rangeStart;
-    final to = state.rangeEnd;
-    if (from == null || to == null) return;
+    if (state.loading) return;
+    final month = InstitutionalClock.currentMonth();
+    final from = month.start;
+    final to = month.end;
+    refresh = refresh && state.rangeStart == from;
 
     emit(state.copyWith(
       loading: true,
+      rangeStart: from,
+      rangeEnd: to,
+      overview: refresh ? state.overview : null,
       error: refresh ? state.error : '',
       partialError: refresh ? state.partialError : '',
     ));
@@ -63,12 +60,4 @@ class DashboardCubit extends Cubit<DashboardState> {
   }
 
   Future<void> refresh() => load(refresh: true);
-
-  Future<void> applyRange(DateTimeRange range) async {
-    emit(state.copyWith(
-      rangeStart: InstitutionalClock.dateOnly(range.start),
-      rangeEnd: InstitutionalClock.dateOnly(range.end),
-    ));
-    await load();
-  }
 }

@@ -8,7 +8,6 @@ import 'package:rrhh_sipe_sipe/core/routes.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
-import 'package:rrhh_sipe_sipe/shared/widgets/official_logo.dart';
 
 import '../models/attendance_presentation.dart';
 import '../models/attendance_pdf.dart';
@@ -21,8 +20,10 @@ import 'package:rrhh_sipe_sipe/shared/widgets/employee_photo_avatar.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/status_badge.dart';
 
 class EmployeeAttendanceReport extends StatefulWidget {
-  const EmployeeAttendanceReport({required this.employeeId, super.key});
+  const EmployeeAttendanceReport(
+      {required this.employeeId, this.showTitle = true, super.key});
   final String employeeId;
+  final bool showTitle;
 
   @override
   State<EmployeeAttendanceReport> createState() =>
@@ -76,8 +77,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     });
     final repository = sl<AttendanceRepository>();
     final result = await repository.workShifts();
-    final assignments = await repository.shiftAssignments(
-        employeeId: widget.employeeId);
+    final assignments =
+        await repository.shiftAssignments(employeeId: widget.employeeId);
     if (!mounted) return;
     setState(() {
       _loadingShifts = false;
@@ -138,9 +139,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     final format = DateFormat('yyyy-MM-dd');
     final fromKey = format.format(_from);
     final toKey = format.format(_to);
-    final response = await repository.reportRange(
-        widget.employeeId, fromKey, toKey,
-        evaluation: const {});
+    final response = await repository
+        .reportRange(widget.employeeId, fromKey, toKey, evaluation: const {});
     final institutional = await repository.specialSchedules(
         from: fromKey, to: toKey, active: true);
     if (!mounted) return;
@@ -198,47 +198,11 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              textStyle: actionText,
-            ),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go(Routes.attendance);
-              }
-            },
-            icon: const Icon(Icons.arrow_back, size: 18),
-            label: const Text('Volver a funcionarios'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const OfficialLogo(compact: true, width: 34),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Reporte de asistencia',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: UiColors.textPrimary,
-                  height: 1.2,
-                ),
-              ),
-            ),
-          ],
-        ),
+        if (widget.showTitle)
+          Text('Reporte de asistencia', style: theme.textTheme.titleLarge),
         if (employee != null) ...[
           const SizedBox(height: 10),
-          _EmployeeInfoCard(
-              employee: employee, employeeId: widget.employeeId),
+          _EmployeeInfoCard(employee: employee, employeeId: widget.employeeId),
         ],
         const SizedBox(height: 12),
         _ReportCard(
@@ -259,12 +223,13 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                         labelText: 'Turno asignado',
                         border: OutlineInputBorder(),
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 10),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       ),
                       child: Text(
                         _assignedShiftReadOnlyLabel,
-                        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                        style:
+                            theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
                       ),
                     ),
                   ),
@@ -273,7 +238,8 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                     child: OutlinedButton.icon(
                       key: _periodAnchorKey,
                       style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 36), textStyle: actionText),
+                          minimumSize: const Size(0, 36),
+                          textStyle: actionText),
                       onPressed: _loading ? null : _pickRange,
                       icon: const Icon(Icons.date_range, size: 18),
                       label: Text(
@@ -448,7 +414,9 @@ class _EmployeeInfoCard extends StatelessWidget {
       height: 1.15,
     );
     final positionStyle = theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 13, fontWeight: FontWeight.w600, color: UiColors.textSecondary);
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: UiColors.textSecondary);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -466,8 +434,7 @@ class _EmployeeInfoCard extends StatelessWidget {
               children: [
                 Expanded(child: Text(employee.name, style: nameStyle)),
                 const SizedBox(width: 8),
-                StatusBadge(
-                    label: employee.isActive ? 'Activo' : 'Inactivo'),
+                StatusBadge(label: employee.isActive ? 'Activo' : 'Inactivo'),
               ],
             ),
             if (_value(employee.position) != '—') ...[
@@ -555,7 +522,7 @@ class _InstitutionalPeriodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (rows.isEmpty) return const SizedBox.shrink();
-  final theme = Theme.of(context);
+    final theme = Theme.of(context);
     return _ReportCard(
       title: 'Calendario institucional del periodo',
       icon: Icons.event_note_outlined,
@@ -577,8 +544,8 @@ class _InstitutionalPeriodCard extends StatelessWidget {
                 Expanded(
                   child: RichText(
                     text: TextSpan(
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 12, color: UiColors.textPrimary),
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(fontSize: 12, color: UiColors.textPrimary),
                       children: [
                         TextSpan(
                           text: '${row.kind}: ',
@@ -642,30 +609,70 @@ class _ReportSummary extends StatelessWidget {
           'No hay un resumen evaluado para este período.');
     }
     final values = <(IconData, String, String, Color)>[
-      (Icons.calendar_today_outlined, 'Días evaluados', '${s.evaluated}',
-          UiColors.primary),
+      (
+        Icons.calendar_today_outlined,
+        'Días evaluados',
+        '${s.evaluated}',
+        UiColors.primary
+      ),
       (Icons.check_circle_outline, 'Normales', '${s.normal}', UiColors.success),
-      (Icons.info_outline, 'Observaciones', '${s.observations}',
-          UiColors.warning),
-      (Icons.warning_amber_outlined, 'Anomalías', '${s.anomalies}',
-          UiColors.danger),
-      (Icons.hourglass_empty_outlined, 'Sin datos', '${s.noData}',
-          UiColors.textMuted),
+      (
+        Icons.info_outline,
+        'Observaciones',
+        '${s.observations}',
+        UiColors.warning
+      ),
+      (
+        Icons.warning_amber_outlined,
+        'Anomalías',
+        '${s.anomalies}',
+        UiColors.danger
+      ),
+      (
+        Icons.hourglass_empty_outlined,
+        'Sin datos',
+        '${s.noData}',
+        UiColors.textMuted
+      ),
       (Icons.fingerprint, 'Marcaciones', '${s.records}', UiColors.primary),
-      (Icons.report_problem_outlined, 'Incidencias', '${s.incidents}',
-          UiColors.warning),
-      (Icons.schedule, 'Atrasos (min)', attendanceMinutes(s.lateMinutes),
-          UiColors.warning),
-      (Icons.logout, 'Salidas anticipadas (min)',
-          attendanceMinutes(s.earlyMinutes), UiColors.warning),
-      (Icons.more_time, 'Horas extra (min)',
-          attendanceMinutes(s.overtimeMinutes), UiColors.primary),
+      (
+        Icons.report_problem_outlined,
+        'Incidencias',
+        '${s.incidents}',
+        UiColors.warning
+      ),
+      (
+        Icons.schedule,
+        'Atrasos (min)',
+        attendanceMinutes(s.lateMinutes),
+        UiColors.warning
+      ),
+      (
+        Icons.logout,
+        'Salidas anticipadas (min)',
+        attendanceMinutes(s.earlyMinutes),
+        UiColors.warning
+      ),
+      (
+        Icons.more_time,
+        'Horas extra (min)',
+        attendanceMinutes(s.overtimeMinutes),
+        UiColors.primary
+      ),
       if (s.grossEarlyMinutes != null)
-        (Icons.timer_off_outlined, 'Salida bruta (min)',
-            attendanceMinutes(s.grossEarlyMinutes), UiColors.textMuted),
+        (
+          Icons.timer_off_outlined,
+          'Salida bruta (min)',
+          attendanceMinutes(s.grossEarlyMinutes),
+          UiColors.textMuted
+        ),
       if (s.absenceMinutes != null)
-        (Icons.event_busy_outlined, 'Ausencia (min)',
-            attendanceMinutes(s.absenceMinutes), UiColors.danger),
+        (
+          Icons.event_busy_outlined,
+          'Ausencia (min)',
+          attendanceMinutes(s.absenceMinutes),
+          UiColors.danger
+        ),
     ];
     return LayoutBuilder(builder: (context, constraints) {
       const spacing = 10.0;
@@ -696,7 +703,8 @@ class _ReportSummary extends StatelessWidget {
                     Expanded(
                         child: Text(label,
                             style: theme.textTheme.labelMedium?.copyWith(
-                                fontSize: 11.5, color: UiColors.textSecondary))),
+                                fontSize: 11.5,
+                                color: UiColors.textSecondary))),
                   ]),
                   const SizedBox(height: 4),
                   Text(value,
@@ -795,9 +803,8 @@ class _DailyReportTableState extends State<_DailyReportTable> {
     final session = context.read<AppSessionCubit?>()?.state.userSession;
     final canReview = hasPermission(session, Permissions.attendanceManage);
     final onChanged = widget.onMarksChanged;
-    final shiftId = widget.shiftId.isNotEmpty
-        ? widget.shiftId
-        : day.scheduleShiftId;
+    final shiftId =
+        widget.shiftId.isNotEmpty ? widget.shiftId : day.scheduleShiftId;
     if (canReview && (shiftId == null || shiftId.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text(
@@ -936,7 +943,8 @@ class _DailyReportTableState extends State<_DailyReportTable> {
                               DataCell(
                                 Text(
                                   slot.$1 != null &&
-                                          !DateUtils.isSameDay(slot.$1!, day.date)
+                                          !DateUtils.isSameDay(
+                                              slot.$1!, day.date)
                                       ? '${DateFormat('dd/MM HH:mm').format(slot.$1!)}${day.isBiometricJustifiedKind(slot.$2) ? ' · justif.' : ''}'
                                       : attendanceEvaluatedMark(
                                           day, slot.$1, slot.$2),

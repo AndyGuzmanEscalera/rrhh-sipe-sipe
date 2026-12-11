@@ -17,8 +17,7 @@ EmployeeAdmin _emp(String id, String first, String last, {String? ci}) =>
     );
 
 void main() {
-  testWidgets('filtra en memoria sin indicadores de red',
-      (tester) async {
+  testWidgets('filtra en memoria sin indicadores de red', (tester) async {
     final employees = [
       _emp('1', 'María', 'López', ci: '111'),
       _emp('2', 'Carlos', 'Rojas', ci: '222'),
@@ -33,7 +32,11 @@ void main() {
         ),
       ),
     );
-  await tester.enterText(find.byType(TextFormField), 'rojas');
+    await tester.tap(find.byIcon(Icons.arrow_drop_down));
+    await tester.pumpAndSettle();
+    expect(find.text('Carlos Rojas'), findsOneWidget);
+    expect(find.text('María López'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'rojas');
     await tester.pump();
     expect(find.text('Carlos Rojas'), findsOneWidget);
     expect(find.text('María López'), findsNothing);

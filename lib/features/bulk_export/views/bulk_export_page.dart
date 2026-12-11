@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
@@ -41,10 +42,12 @@ class _BulkExportFormState extends State<_BulkExportForm> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final month = InstitutionalClock.currentMonth();
-      context.read<BulkExportCubit>().setRange(
-            from: month.start,
-            to: month.end,
-          );
+      final cubit = context.read<BulkExportCubit>();
+      cubit.setRange(
+        from: month.start,
+        to: month.end,
+      );
+      cubit.loadHistory();
     });
   }
 
@@ -118,10 +121,8 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                       for (final entry in _contractOptions.entries)
                         FilterChip(
                           label: Text(entry.value),
-                          selected:
-                              state.contractFilters.contains(entry.key),
-                          onSelected: (_) =>
-                              cubit.toggleContract(entry.key),
+                          selected: state.contractFilters.contains(entry.key),
+                          onSelected: (_) => cubit.toggleContract(entry.key),
                         ),
                     ],
                   ),
@@ -150,30 +151,50 @@ class _BulkExportFormState extends State<_BulkExportForm> {
               const SizedBox(height: 14),
               _PreviewCard(preview: state.preview!),
             ],
-            if (state.job != null) ...[
-              const SizedBox(height: 14),
+            const SizedBox(height: 16),
+            Row(children: [
+              const Expanded(child: Text('Historial de exportaciones')),
+              IconButton(
+                tooltip: 'Actualizar historial',
+                onPressed: state.historyLoading ? null : cubit.loadHistory,
+                icon: const Icon(Icons.refresh),
+              ),
+            ]),
+            if (state.historyLoading) const LinearProgressIndicator(),
+            if (state.historyError.isNotEmpty) Text(state.historyError),
+            if (!state.historyLoading &&
+                state.historyError.isEmpty &&
+                state.history.isEmpty)
+              const Text('Aún no hay exportaciones solicitadas.'),
+            for (final job in state.history) ...[
+              const SizedBox(height: 8),
               _JobCard(
-                job: state.job!,
-                onDownload: canManage
-                    ? () async {
-                        final bytes = await cubit.download();
+                job: job,
+                onDownload: state.loading
+                    ? null
+                    : () async {
+                        final bytes = await cubit.download(job);
                         if (bytes == null || !context.mounted) return;
                         await const PlatformFileDownloadService().downloadBytes(
-                          filename:
-                              'asistencia_${state.job!.id.substring(0, 8)}.zip',
+                          filename: 'asistencia_${job.id}.zip',
                           bytes: bytes,
                           mimeType: 'application/zip',
                         );
-                      }
-                    : null,
+                      },
               ),
             ],
+            if (state.hasMore)
+              TextButton(
+                onPressed: state.historyLoading
+                    ? null
+                    : () => cubit.loadHistory(more: true),
+                child: const Text('Ver más'),
+              ),
           ],
         );
       },
     );
   }
-
 }
 
 class _PreviewCard extends StatelessWidget {
@@ -195,7 +216,8 @@ class _PreviewCard extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           for (final row in preview.contracts)
-            Text('${_contractOptions[row.contractType] ?? row.contractType}: ${row.count}'),
+            Text(
+                '${_contractOptions[row.contractType] ?? row.contractType}: ${row.count}'),
         ],
       ),
     );
@@ -209,9 +231,8 @@ class _JobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = job.totalEmployees == 0
-        ? null
-        : job.processedCount / job.totalEmployees;
+    final day = DateFormat('dd/MM/yyyy');
+    final timestamp = DateFormat('dd/MM/yyyy HH:mm');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -227,21 +248,26 @@ class _JobCard extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          if (progress != null)
-            LinearProgressIndicator(
-              value: job.isCompleted ? 1 : progress.clamp(0.0, 1.0),
-              color: UiColors.primary,
-            ),
+          if (job.createdAt != null)
+            Text('Solicitud: ${timestamp.format(job.createdAt!.toLocal())}'),
+          Text(
+              'Periodo: ${day.format(job.dateFrom)} al ${day.format(job.dateTo)}'),
+          Text(
+              'Contratos: ${job.contractFilters.isEmpty ? 'Todos' : job.contractFilters.map((value) => _contractOptions[value] ?? value).join(', ')}'),
+          Text('Funcionarios: ${job.totalEmployees}'),
+          if (job.expiresAt != null)
+            Text('Expiración: ${timestamp.format(job.expiresAt!.toLocal())}'),
           const SizedBox(height: 8),
           Text(
             'Procesados: ${job.processedCount} · Generados: ${job.generatedCount} · '
             'Omitidos: ${job.skippedCount} · Errores: ${job.errorCount}',
             style: const TextStyle(fontSize: 12, color: UiColors.textSecondary),
           ),
-          if (job.errorMessage?.isNotEmpty == true) ...[
+          if (job.status == 'failed') ...[
             const SizedBox(height: 6),
-            Text(job.errorMessage!,
-                style: const TextStyle(color: UiColors.danger, fontSize: 12)),
+            const Text(
+                'No se pudo generar el ZIP. Intente iniciar una nueva exportación.',
+                style: TextStyle(color: UiColors.danger, fontSize: 12)),
           ],
           if (job.isCompleted && onDownload != null) ...[
             const SizedBox(height: 10),

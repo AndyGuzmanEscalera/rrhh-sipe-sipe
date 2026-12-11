@@ -67,6 +67,22 @@ class _EmployeesRepository extends Fake implements EmployeesAdminRepository {
 }
 
 class _Shifts extends Fake implements AttendanceRepository {
+  _Shifts(this.directory);
+  final _EmployeesRepository directory;
+
+  @override
+  Future<Result<AdminPage<EmployeeAdmin>, Failure>> employeesDirectory({
+    int page = 1,
+    int pageSize = 50,
+    String? search,
+    bool? isActive,
+    String? unitId,
+    String? contractType,
+    bool contractTypeUnspecified = false,
+    String? shiftId,
+  }) =>
+      directory.list(page: page, pageSize: pageSize, search: search);
+
   @override
   Future<Result<List<WorkShift>, Failure>> workShifts() async => ok([
         WorkShift.fromJson({
@@ -107,7 +123,7 @@ void main() {
   setUp(() {
     repository = _EmployeesRepository();
     sl.registerSingleton<EmployeesAdminRepository>(repository);
-    sl.registerSingleton<AttendanceRepository>(_Shifts());
+    sl.registerSingleton<AttendanceRepository>(_Shifts(repository));
   });
   tearDown(() => sl.reset());
 

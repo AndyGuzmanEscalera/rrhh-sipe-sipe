@@ -4,7 +4,10 @@ class BulkExportState extends Equatable {
   const BulkExportState({
     this.loading = false,
     this.preview,
-    this.job,
+    this.history = const [],
+    this.historyLoading = false,
+    this.historyError = '',
+    this.hasMore = false,
     this.error = '',
     this.notice = '',
     this.dateFrom,
@@ -14,7 +17,9 @@ class BulkExportState extends Equatable {
 
   final bool loading;
   final BulkExportPreview? preview;
-  final BulkExportJob? job;
+  final List<BulkExportJob> history;
+  final bool historyLoading, hasMore;
+  final String historyError;
   final String error;
   final String notice;
   final DateTime? dateFrom;
@@ -24,7 +29,11 @@ class BulkExportState extends Equatable {
   BulkExportState copyWith({
     bool? loading,
     BulkExportPreview? preview,
-    BulkExportJob? job,
+    List<BulkExportJob>? history,
+    bool? historyLoading,
+    bool? hasMore,
+    String? historyError,
+    bool clearPreview = false,
     String? error,
     String? notice,
     DateTime? dateFrom,
@@ -33,8 +42,11 @@ class BulkExportState extends Equatable {
   }) =>
       BulkExportState(
         loading: loading ?? this.loading,
-        preview: preview ?? this.preview,
-        job: job ?? this.job,
+        preview: clearPreview ? null : preview ?? this.preview,
+        history: history ?? this.history,
+        historyLoading: historyLoading ?? this.historyLoading,
+        historyError: historyError ?? this.historyError,
+        hasMore: hasMore ?? this.hasMore,
         error: error ?? this.error,
         notice: notice ?? this.notice,
         dateFrom: dateFrom ?? this.dateFrom,
@@ -43,6 +55,17 @@ class BulkExportState extends Equatable {
       );
 
   @override
-  List<Object?> get props =>
-      [loading, preview, job, error, notice, dateFrom, dateTo, contractFilters];
+  List<Object?> get props => [
+        loading,
+        preview,
+        history,
+        historyLoading,
+        historyError,
+        hasMore,
+        error,
+        notice,
+        dateFrom,
+        dateTo,
+        contractFilters
+      ];
 }

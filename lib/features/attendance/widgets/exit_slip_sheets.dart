@@ -105,10 +105,13 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
     _employee = widget.employee;
     final existing = widget.existing;
     final now = DateTime.now();
-    _startDate = existing?.authorizedFrom ?? DateTime(now.year, now.month, now.day);
+    _startDate =
+        existing?.authorizedFrom ?? DateTime(now.year, now.month, now.day);
     _endDate = existing?.authorizedTo ?? _startDate;
-    _startTime = TimeOfDay.fromDateTime(existing?.authorizedFrom ?? _startDate.add(const Duration(hours: 9)));
-    _endTime = TimeOfDay.fromDateTime(existing?.authorizedTo ?? _startDate.add(const Duration(hours: 17)));
+    _startTime = TimeOfDay.fromDateTime(
+        existing?.authorizedFrom ?? _startDate.add(const Duration(hours: 9)));
+    _endTime = TimeOfDay.fromDateTime(
+        existing?.authorizedTo ?? _startDate.add(const Duration(hours: 17)));
     _reasonCode = existing?.reasonCode ?? exitSlipReasons.first.code;
     _modality = existing?.modality ?? 'hours';
     _detail.text = existing?.detail ?? '';
@@ -139,8 +142,6 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
 
   final _startDateKey = GlobalKey();
   final _endDateKey = GlobalKey();
-  final _startTimeKey = GlobalKey();
-  final _endTimeKey = GlobalKey();
 
   Future<void> _pickDate(bool start) async {
     final initial = start ? _startDate : _endDate;
@@ -168,7 +169,6 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
   }
 
   Future<void> _pickTime(bool start) async {
-    final key = start ? _startTimeKey : _endTimeKey;
     final initial = start ? _startTime : _endTime;
     final text =
         '${initial.hour.toString().padLeft(2, '0')}:${initial.minute.toString().padLeft(2, '0')}';
@@ -180,7 +180,8 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
     if (picked == null || !mounted) return;
     final parts = picked.split(':');
     setState(() {
-      final time = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      final time =
+          TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
       if (start) {
         _startTime = time;
       } else {
@@ -209,8 +210,7 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
             reasonCode: _reasonCode,
             modality: _modality,
             detail: _detail.text.trim(),
-            authorizationId:
-                widget.adminAuthorizationId ?? widget.existing?.id,
+            authorizationId: widget.adminAuthorizationId ?? widget.existing?.id,
           )
         : await repo.saveExitSlip(
             employee.id,
@@ -237,7 +237,9 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
     final showTimes = _modality == 'hours';
     final duration = formatExitSlipDuration(_from, _to);
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Agregar hoja de salida' : 'Editar hoja de salida'),
+      title: Text(widget.existing == null
+          ? 'Agregar hoja de salida'
+          : 'Editar hoja de salida'),
       scrollable: true,
       content: SizedBox(
         width: 520,
@@ -280,12 +282,18 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
               DropdownButtonFormField<String>(
                 value: _reasonCode,
                 decoration: const InputDecoration(
-                    labelText: 'Motivo del permiso', border: OutlineInputBorder(), isDense: true),
+                    labelText: 'Motivo del permiso',
+                    border: OutlineInputBorder(),
+                    isDense: true),
                 items: [
                   for (final item in exitSlipReasons)
-                    DropdownMenuItem(value: item.code, child: Text(item.label, style: const TextStyle(fontSize: 13))),
+                    DropdownMenuItem(
+                        value: item.code,
+                        child: Text(item.label,
+                            style: const TextStyle(fontSize: 13))),
                 ],
-                onChanged: _saving ? null : (v) => setState(() => _reasonCode = v!),
+                onChanged:
+                    _saving ? null : (v) => setState(() => _reasonCode = v!),
               ),
               const SizedBox(height: 8),
               SegmentedButton<String>(
@@ -294,28 +302,31 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                   ButtonSegment(value: 'days', label: Text('Por días')),
                 ],
                 selected: {_modality},
-                onSelectionChanged: _saving ? null : (v) => setState(() => _modality = v.first),
+                onSelectionChanged:
+                    _saving ? null : (v) => setState(() => _modality = v.first),
               ),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                     child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Fecha de inicio', style: TextStyle(fontSize: 12)),
+                  title: const Text('Fecha de inicio',
+                      style: TextStyle(fontSize: 12)),
                   subtitle: Text(DateFormat('dd/MM/yyyy').format(_startDate)),
                   trailing: IconButton(
                       key: _startDateKey,
                       onPressed: _saving ? null : () => _pickDate(true),
-                      icon: const Icon(Icons.calendar_today_outlined, size: 18)),
+                      icon:
+                          const Icon(Icons.calendar_today_outlined, size: 18)),
                 )),
                 if (showTimes)
                   Expanded(
                       child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Hora de inicio', style: TextStyle(fontSize: 12)),
+                    title: const Text('Hora de inicio',
+                        style: TextStyle(fontSize: 12)),
                     subtitle: Text(_startTime.format(context)),
                     trailing: IconButton(
-                        key: _startTimeKey,
                         onPressed: _saving ? null : () => _pickTime(true),
                         icon: const Icon(Icons.schedule_outlined, size: 18)),
                   )),
@@ -324,21 +335,23 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                 Expanded(
                     child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Fecha de finalización', style: TextStyle(fontSize: 12)),
+                  title: const Text('Fecha de finalización',
+                      style: TextStyle(fontSize: 12)),
                   subtitle: Text(DateFormat('dd/MM/yyyy').format(_endDate)),
                   trailing: IconButton(
                       key: _endDateKey,
                       onPressed: _saving ? null : () => _pickDate(false),
-                      icon: const Icon(Icons.calendar_today_outlined, size: 18)),
+                      icon:
+                          const Icon(Icons.calendar_today_outlined, size: 18)),
                 )),
                 if (showTimes)
                   Expanded(
                       child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Hora de finalización', style: TextStyle(fontSize: 12)),
+                    title: const Text('Hora de finalización',
+                        style: TextStyle(fontSize: 12)),
                     subtitle: Text(_endTime.format(context)),
                     trailing: IconButton(
-                        key: _endTimeKey,
                         onPressed: _saving ? null : () => _pickTime(false),
                         icon: const Icon(Icons.schedule_outlined, size: 18)),
                   )),
@@ -366,7 +379,8 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
                     color: UiColors.primarySoft,
                     borderRadius: BorderRadius.circular(10)),
                 child: Text('Duración total: $duration',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 13)),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
@@ -377,7 +391,9 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
+        TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancelar')),
         FilledButton(
             onPressed: _saving ? null : _save,
             child: Text(_saving ? 'Guardando…' : 'Guardar')),
@@ -387,7 +403,8 @@ class _ExitSlipFormDialogState extends State<_ExitSlipFormDialog> {
 }
 
 class _ExitSlipHistoryDialog extends StatefulWidget {
-  const _ExitSlipHistoryDialog({required this.employeeId, required this.employee});
+  const _ExitSlipHistoryDialog(
+      {required this.employeeId, required this.employee});
   final String employeeId;
   final AttendanceEmployee employee;
 
@@ -407,8 +424,8 @@ class _ExitSlipHistoryDialogState extends State<_ExitSlipHistoryDialog> {
 
   Future<void> _reload() async {
     setState(() => _loading = true);
-    final result =
-        await sl<AttendanceRepository>().listExitSlips(widget.employeeId, includeVoided: true);
+    final result = await sl<AttendanceRepository>()
+        .listExitSlips(widget.employeeId, includeVoided: true);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -424,74 +441,85 @@ class _ExitSlipHistoryDialogState extends State<_ExitSlipHistoryDialog> {
       content: SizedBox(
         width: 620,
         child: Builder(builder: (context) {
-            if (_loading) {
-              return const Padding(
-                  padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-            }
-            final rows = _rows;
-            if (rows.isEmpty) {
-              return const Text('No hay papeletas registradas.');
-            }
-            return SingleChildScrollView(
-              child: Column(
-                children: [
-                  Text(widget.employee.name,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                  const SizedBox(height: 10),
-                  for (final row in rows) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: UiColors.border),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(row.reason,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13)),
-                          Text('${fmt.format(row.authorizedFrom)} → ${fmt.format(row.authorizedTo)}',
-                              style: const TextStyle(fontSize: 12)),
-                          Text(
-                              'Duración: ${formatExitSlipDuration(row.authorizedFrom, row.authorizedTo)}',
-                              style: const TextStyle(fontSize: 12)),
-                          Text(row.isActive ? 'Estado: Activa' : 'Estado: Anulada',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: row.isActive ? UiColors.primary : UiColors.textSecondary)),
-                          if (row.isActive)
-                            Row(children: [
-                              TextButton(
-                                onPressed: () async {
-                                  final saved = await showAddExitSlipSheetDialog(context,
-                                      employee: widget.employee, existing: row);
-                                  if (saved == true) _reload();
-                                },
-                                child: const Text('Editar'),
-                              ),
-                              TextButton(
-                                onPressed: () async {
-                                  final ok = await sl<AttendanceRepository>()
-                                      .voidExitAuthorizationById(widget.employeeId, row.id);
-                                  ok.when(ok: (_) => _reload(), err: (_) {});
-                                },
-                                child: const Text('Anular'),
-                              ),
-                            ]),
-                        ],
-                      ),
+          if (_loading) {
+            return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()));
+          }
+          final rows = _rows;
+          if (rows.isEmpty) {
+            return const Text('No hay papeletas registradas.');
+          }
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                Text(widget.employee.name,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 14)),
+                const SizedBox(height: 10),
+                for (final row in rows) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: UiColors.border),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(row.reason,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(
+                            '${fmt.format(row.authorizedFrom)} → ${fmt.format(row.authorizedTo)}',
+                            style: const TextStyle(fontSize: 12)),
+                        Text(
+                            'Duración: ${formatExitSlipDuration(row.authorizedFrom, row.authorizedTo)}',
+                            style: const TextStyle(fontSize: 12)),
+                        Text(
+                            row.isActive ? 'Estado: Activa' : 'Estado: Anulada',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: row.isActive
+                                    ? UiColors.primary
+                                    : UiColors.textSecondary)),
+                        if (row.isActive)
+                          Row(children: [
+                            TextButton(
+                              onPressed: () async {
+                                final saved = await showAddExitSlipSheetDialog(
+                                    context,
+                                    employee: widget.employee,
+                                    existing: row);
+                                if (saved == true) _reload();
+                              },
+                              child: const Text('Editar'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                final ok = await sl<AttendanceRepository>()
+                                    .voidExitAuthorizationById(
+                                        widget.employeeId, row.id);
+                                ok.when(ok: (_) => _reload(), err: (_) {});
+                              },
+                              child: const Text('Anular'),
+                            ),
+                          ]),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
-            );
+              ],
+            ),
+          );
         }),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cerrar')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar')),
       ],
     );
   }

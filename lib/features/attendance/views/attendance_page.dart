@@ -19,7 +19,9 @@ class AttendancePage extends StatelessWidget {
       child: employeeId == null
           ? const AttendanceEmployeeList()
           : EmployeeAttendanceReport(
-              key: ValueKey(employeeId), employeeId: employeeId!));
+              key: ValueKey(employeeId),
+              employeeId: employeeId!,
+              showTitle: false));
 }
 
 /// Listado compacto que usa únicamente el catálogo paginado de Correspondencia.
@@ -37,6 +39,7 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
   String _query = '';
   String? _contractType;
   String? _unit;
+  String? _shift;
   bool? _active;
   String? _error;
   int _request = 0;
@@ -64,8 +67,9 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
     String? error;
     var totalPages = 1;
     if (reloadEmployees) {
-      final repository = sl<EmployeesAdminRepository>();
-      final first = await repository.list(page: 1, pageSize: _sourcePageSize);
+      final repository = sl<AttendanceRepository>();
+      final first = await repository.employeesDirectory(
+          page: 1, pageSize: _sourcePageSize);
       first.when(
         ok: (value) {
           loaded.addAll(value.items);
@@ -74,8 +78,8 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         err: (failure) => error = failure.message,
       );
       for (var page = 2; error == null && page <= totalPages; page++) {
-        final response =
-            await repository.list(page: page, pageSize: _sourcePageSize);
+        final response = await repository.employeesDirectory(
+            page: page, pageSize: _sourcePageSize);
         response.when(
           ok: (value) => loaded.addAll(value.items),
           err: (failure) => error = failure.message,
@@ -90,6 +94,10 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         if (_unit != null &&
             !loaded.any((employee) => employee.unitId == _unit)) {
           _unit = null;
+        }
+        if (_shift != 'none' &&
+            !loaded.any((row) => row.assignedShiftId == _shift)) {
+          _shift = null;
         }
         _employees
           ..clear()
@@ -138,6 +146,12 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
         if (employee.unitId != null)
           employee.unitId!: employee.unitName ?? employee.unitId!,
     };
+    final shifts = {
+      for (final employee in _employees)
+        if (employee.assignedShiftId != null)
+          employee.assignedShiftId!:
+              employee.assignedShiftName ?? 'Turno asignado',
+    };
     final filtered = (query.isEmpty
             ? _employees
             : _employees.where((item) => _matches(item, query)).toList())
@@ -148,6 +162,10 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
                 : item.contractType == _contractType))
         .where((item) =>
             (_unit == null || item.unitId == _unit) &&
+            (_shift == null ||
+                (_shift == 'none'
+                    ? item.assignedShiftId == null
+                    : item.assignedShiftId == _shift)) &&
             (_active == null || item.isActive == _active))
         .toList();
     final pages = (filtered.length / _pageSize).ceil();
@@ -213,6 +231,27 @@ class _AttendanceEmployeeListState extends State<AttendanceEmployeeList> {
                 _page = 1;
               }),
             )),
+        SizedBox(
+          width: 220,
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: _shift,
+            decoration: const InputDecoration(labelText: 'Turno asignado'),
+            items: [
+              const DropdownMenuItem(child: Text('Todos los turnos')),
+              const DropdownMenuItem(
+                  value: 'none', child: Text('Sin turno asignado')),
+              for (final entry in shifts.entries)
+                DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (value) => setState(() {
+              _shift = value;
+              _page = 1;
+            }),
+          ),
+        ),
       ]),
       const SizedBox(height: 10),
       TextField(

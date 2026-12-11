@@ -130,14 +130,9 @@ class _AttendanceRange extends Fake implements AttendanceRepository {
     String? contractType,
     bool contractTypeUnspecified = false,
     String? shiftId,
-  }) async =>
-      ok(const AdminPage(
-        items: [],
-        page: 1,
-        pageSize: 200,
-        total: 0,
-        totalPages: 1,
-      ));
+  }) =>
+      sl<EmployeesAdminRepository>()
+          .list(page: page, pageSize: pageSize, search: search);
 
   final requests = <(String, String, String)>[];
   bool empty = false;
@@ -271,7 +266,8 @@ void main() {
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
     reports.empty = true;
-    await Scrollable.ensureVisible(tester.element(find.text('Consultar')), alignment: .4);
+    await Scrollable.ensureVisible(tester.element(find.text('Consultar')),
+        alignment: .4);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
@@ -281,7 +277,7 @@ void main() {
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
     expect(find.text('Error de consulta de prueba'), findsOneWidget);
-    final back = find.text('Volver a funcionarios');
+    final back = find.byTooltip('Volver a funcionarios');
     await Scrollable.ensureVisible(tester.element(back), alignment: .4);
     await tester.tap(back);
     await tester.pumpAndSettle();

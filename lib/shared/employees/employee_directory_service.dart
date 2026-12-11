@@ -22,13 +22,18 @@ class EmployeeDirectoryService {
   }
 
   Future<void> ensureLoaded(AttendanceRepository repository) async {
-    if (catalog.items.isNotEmpty && catalog.error.isEmpty) return;
+    if (catalog.ready) return;
     if (_inFlight != null) {
       await _inFlight;
       return;
     }
-    _inFlight = catalog.load(repository).whenComplete(() => _inFlight = null);
-    await _inFlight;
+    final load = catalog.load(repository);
+    _inFlight = load;
+    try {
+      await load;
+    } finally {
+      if (identical(_inFlight, load)) _inFlight = null;
+    }
   }
 
   Future<void> refresh(AttendanceRepository repository) =>

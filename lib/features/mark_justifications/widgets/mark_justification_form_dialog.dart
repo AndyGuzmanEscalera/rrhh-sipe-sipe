@@ -66,7 +66,8 @@ class MarkJustificationFormDialog extends StatefulWidget {
       _MarkJustificationFormDialogState();
 }
 
-class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialog> {
+class _MarkJustificationFormDialogState
+    extends State<MarkJustificationFormDialog> {
   final _form = GlobalKey<FormState>();
   final _reason = TextEditingController();
   late DateTime _start;
@@ -78,13 +79,15 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
   final _employeeLabels = <String, String>{};
   int? _preview;
   var _previewing = false;
+  int _previewRequest = 0;
 
   @override
   void initState() {
     super.initState();
     final current = widget.current;
     final today = InstitutionalClock.today();
-    _start = current?.startsAt ?? DateTime(today.year, today.month, today.day, 8);
+    _start =
+        current?.startsAt ?? DateTime(today.year, today.month, today.day, 8);
     _end = current?.endsAt ?? DateTime(today.year, today.month, today.day, 18);
     _intervalMode = isInstitutionalFullDay(_start, _end)
         ? InstitutionalIntervalMode.fullDay
@@ -117,13 +120,14 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
   }
 
   Future<void> _refreshPreview() async {
+    final request = ++_previewRequest;
     setState(() => _previewing = true);
     final count = await widget.previewCount(
       scopeType: _scope,
       shiftIds: _shiftIds.toList(),
       employeeIds: _employeeIds.toList(),
     );
-    if (!mounted) return;
+    if (!mounted || request != _previewRequest) return;
     setState(() {
       _preview = count;
       _previewing = false;
@@ -229,8 +233,9 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
                   border: OutlineInputBorder(),
                 ),
                 maxLength: 500,
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'El motivo es obligatorio.' : null,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'El motivo es obligatorio.'
+                    : null,
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
@@ -307,7 +312,9 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
                 child: _previewing
                     ? const Text('Calculando destinatarios…')
                     : Text(
-                        'Funcionarios alcanzados: ${_preview ?? '—'}',
+                        _preview == null
+                            ? 'No se pudo consultar el directorio para estimar los destinatarios.'
+                            : 'Funcionarios alcanzados (estimación): $_preview',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
               ),
@@ -317,7 +324,8 @@ class _MarkJustificationFormDialogState extends State<MarkJustificationFormDialo
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar')),
         FilledButton(onPressed: _submit, child: const Text('Guardar')),
       ],
     );

@@ -19,7 +19,7 @@ class BulkExportCubit extends Cubit<BulkExportState> {
   }
 
   void setRange({required DateTime from, required DateTime to}) {
-    emit(state.copyWith(dateFrom: from, dateTo: to, preview: null, job: null));
+    emit(state.copyWith(dateFrom: from, dateTo: to, clearPreview: true));
   }
 
   void toggleContract(String contract) {
@@ -29,7 +29,7 @@ class BulkExportCubit extends Cubit<BulkExportState> {
     } else {
       current.add(contract);
     }
-    emit(state.copyWith(contractFilters: current.toList(), preview: null));
+    emit(state.copyWith(contractFilters: current.toList(), clearPreview: true));
   }
 
   Future<void> preview() async {
@@ -71,40 +71,52 @@ class BulkExportCubit extends Cubit<BulkExportState> {
       ok: (job) {
         emit(state.copyWith(
           loading: false,
-          job: job,
+          history: [job, ...state.history.where((row) => row.id != job.id)],
           notice: 'Exportación en cola.',
         ));
-        _watch(job.id);
+        loadHistory();
       },
       err: (failure) =>
           emit(state.copyWith(loading: false, error: failure.message)),
     );
   }
 
-  void _watch(String jobId) {
+  static const _pageSize = 25;
+  int _historyRequest = 0;
+
+  Future<void> loadHistory({bool more = false, bool polling = false}) async {
+    if (more && state.historyLoading) return;
+    final request = ++_historyRequest;
     _poll?.cancel();
-    _poll = Timer.periodic(const Duration(seconds: 2), (_) => _refresh(jobId));
-    _refresh(jobId);
-  }
-
-  Future<void> _refresh(String jobId) async {
-    final result = await _repository.bulkExportStatus(jobId);
-    if (isClosed) return;
+    final offset = more ? state.history.length : 0;
+    final limit = polling
+        ? state.history.length.clamp(_pageSize, 100).toInt()
+        : _pageSize;
+    if (!polling) emit(state.copyWith(historyLoading: true, historyError: ''));
+    final result =
+        await _repository.bulkExportHistory(offset: offset, limit: limit);
+    if (isClosed || request != _historyRequest) return;
     result.when(
-      ok: (job) {
-        emit(state.copyWith(job: job));
-        if (!job.isActive) {
-          _poll?.cancel();
-          _poll = null;
-        }
+      ok: (jobs) {
+        final rows = more ? [...state.history, ...jobs] : jobs;
+        final unique = {for (final job in rows) job.id: job};
+        emit(state.copyWith(
+            history: unique.values.toList(),
+            historyLoading: false,
+            historyError: '',
+            hasMore: jobs.length == limit));
       },
-      err: (failure) => emit(state.copyWith(error: failure.message)),
+      err: (failure) => emit(
+          state.copyWith(historyLoading: false, historyError: failure.message)),
     );
+    if (state.history.any((job) => job.isActive)) {
+      _poll =
+          Timer(const Duration(seconds: 4), () => loadHistory(polling: true));
+    }
   }
 
-  Future<List<int>?> download() async {
-    final job = state.job;
-    if (job == null || !job.isCompleted) return null;
+  Future<List<int>?> download(BulkExportJob job) async {
+    if (state.loading || !job.isCompleted) return null;
     emit(state.copyWith(loading: true, error: ''));
     final result = await _repository.downloadBulkExport(job.id);
     if (isClosed) return null;

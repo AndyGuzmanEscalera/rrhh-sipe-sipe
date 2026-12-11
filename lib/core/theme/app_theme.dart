@@ -14,6 +14,11 @@ class AppTheme {
         primary: UiColors.primary,
         onPrimary: Colors.white,
         secondary: UiColors.info,
+        onSecondary: Colors.white,
+        secondaryContainer: UiColors.primary,
+        onSecondaryContainer: Colors.white,
+        primaryContainer: UiColors.primarySoft,
+        onPrimaryContainer: UiColors.textPrimary,
         surface: UiColors.surface,
         onSurface: UiColors.textPrimary,
         outline: UiColors.border,
@@ -96,16 +101,27 @@ class AppTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? Colors.white : null),
+        ),
+      ),
       chipTheme: ChipThemeData(
         backgroundColor: UiColors.background,
         side: const BorderSide(color: UiColors.border),
         shape: RoundedRectangleBorder(
           borderRadius: AppDecorations.borderRadiusSm,
         ),
-        labelStyle: const TextStyle(
-          color: UiColors.textPrimary,
-          fontWeight: FontWeight.w500,
-        ),
+        selectedColor: UiColors.primary,
+        checkmarkColor: Colors.white,
+        labelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
+              color: states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : UiColors.textPrimary,
+              fontWeight: FontWeight.w500,
+            )),
+        secondaryLabelStyle: const TextStyle(color: Colors.white),
       ),
       dataTableTheme: DataTableThemeData(
         headingRowColor: WidgetStateProperty.all(UiColors.background),

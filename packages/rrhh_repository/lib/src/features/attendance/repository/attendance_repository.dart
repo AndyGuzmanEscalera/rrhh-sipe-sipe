@@ -131,7 +131,7 @@ class AttendanceRepository {
         );
         final items = (json['items'] as List? ?? const [])
             .map((row) => EmployeeAdminResponse.fromJson(
-                Map<String, dynamic>.from(row as Map))
+                    Map<String, dynamic>.from(row as Map))
                 .toEntity())
             .toList();
         return AdminPage(
@@ -242,8 +242,8 @@ class AttendanceRepository {
                   from: from,
                   to: to,
                   includeVoided: includeVoided))
-              .map((row) =>
-                  ServerExitAuthorization.fromJson(Map<String, dynamic>.from(row)))));
+              .map((row) => ServerExitAuthorization.fromJson(
+                  Map<String, dynamic>.from(row)))));
 
   Future<Result<void, Failure>> saveExitSlip(
     String employeeId, {
@@ -346,7 +346,8 @@ class AttendanceRepository {
           'modality': modality,
           if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
             'sheet_number': sheetNumber.trim(),
-          if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+          if (detail != null && detail.trim().isNotEmpty)
+            'detail': detail.trim(),
         });
       });
 
@@ -375,8 +376,10 @@ class AttendanceRepository {
       });
 
   Future<Result<MarkJustification, Failure>> getMarkJustification(String id) =>
-      _read('getMarkJustification',
-          () async => MarkJustification.fromJson(await _api.getMarkJustification(id)));
+      _read(
+          'getMarkJustification',
+          () async =>
+              MarkJustification.fromJson(await _api.getMarkJustification(id)));
 
   Future<Result<MarkJustification, Failure>> saveMarkJustification({
     String? id,
@@ -405,16 +408,18 @@ class AttendanceRepository {
       });
 
   Future<Result<MarkJustification, Failure>> voidMarkJustification(String id) =>
-      _read('voidMarkJustification',
-          () async => MarkJustification.fromJson(await _api.voidMarkJustification(id)));
+      _read(
+          'voidMarkJustification',
+          () async =>
+              MarkJustification.fromJson(await _api.voidMarkJustification(id)));
 
-  Future<Result<List<MarkJustificationAudit>, Failure>> markJustificationHistory(
-          String id) =>
-      _read('markJustificationHistory', () async {
-        final rows = await _api.markJustificationHistory(id);
-        return List.unmodifiable(
-            rows.map((row) => MarkJustificationAudit.fromJson(row)));
-      });
+  Future<Result<List<MarkJustificationAudit>, Failure>>
+      markJustificationHistory(String id) =>
+          _read('markJustificationHistory', () async {
+            final rows = await _api.markJustificationHistory(id);
+            return List.unmodifiable(
+                rows.map((row) => MarkJustificationAudit.fromJson(row)));
+          });
 
   Future<Result<BulkExportPreview, Failure>> previewBulkExport({
     required DateTime dateFrom,
@@ -444,13 +449,26 @@ class AttendanceRepository {
         }));
       });
 
+  Future<Result<List<BulkExportJob>, Failure>> bulkExportHistory({
+    required int offset,
+    required int limit,
+  }) =>
+      _read('bulkExportHistory', () async {
+        final data = await _api.bulkExportHistory(offset: offset, limit: limit);
+        return (data['items'] as List)
+            .cast<Map<String, dynamic>>()
+            .map(BulkExportJob.fromJson)
+            .toList();
+      });
+
   Future<Result<BulkExportJob, Failure>> bulkExportStatus(String jobId) =>
-      _read('bulkExportStatus',
-          () async => BulkExportJob.fromJson(await _api.bulkExportStatus(jobId)));
+      _read(
+          'bulkExportStatus',
+          () async =>
+              BulkExportJob.fromJson(await _api.bulkExportStatus(jobId)));
 
   Future<Result<List<int>, Failure>> downloadBulkExport(String jobId) =>
-      _read('downloadBulkExport',
-          () async => _api.downloadBulkExport(jobId));
+      _read('downloadBulkExport', () async => _api.downloadBulkExport(jobId));
 
   Future<Result<DashboardOverview, Failure>> dashboardOverview({
     required DateTime dateFrom,

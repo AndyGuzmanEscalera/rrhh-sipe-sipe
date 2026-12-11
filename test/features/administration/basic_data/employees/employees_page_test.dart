@@ -98,7 +98,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Ana');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(repository.query, 'Ana');
+      expect(repository.query, isNull);
+      expect(repository.listCalls, 1);
       final listElement = tester.element(find.byType(EmployeesPage));
       await tester.ensureVisible(find.text('Ana Pérez'));
       await tester.tap(find.text('Ana Pérez'));

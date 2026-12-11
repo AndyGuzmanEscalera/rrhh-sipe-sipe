@@ -242,7 +242,8 @@ class AttendanceApi {
           'modality': modality,
           if (sheetNumber != null && sheetNumber.trim().isNotEmpty)
             'sheet_number': sheetNumber.trim(),
-          if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+          if (detail != null && detail.trim().isNotEmpty)
+            'detail': detail.trim(),
         },
         operation: 'attendance.exitAuthorization.save',
       );
@@ -264,7 +265,8 @@ class AttendanceApi {
   // Papeletas de salida (administración global)
   // ------------------------------------------------------------------
 
-  static const _adminExitAuthorizations = '/rrhh/attendance/exit-authorizations';
+  static const _adminExitAuthorizations =
+      '/rrhh/attendance/exit-authorizations';
 
   Future<Map<String, dynamic>> listAdminExitAuthorizations({
     int page = 1,
@@ -298,7 +300,8 @@ class AttendanceApi {
       _api.put(_adminExitAuthorizations,
           data: values, operation: 'attendance.exitAuthorization.admin.save');
 
-  Future<void> voidAdminExitAuthorization(String authorizationId) => _api.delete(
+  Future<void> voidAdminExitAuthorization(String authorizationId) =>
+      _api.delete(
         '$_adminExitAuthorizations/${Uri.encodeComponent(authorizationId)}',
         operation: 'attendance.exitAuthorization.admin.void',
       );
@@ -367,6 +370,12 @@ class AttendanceApi {
   Future<Map<String, dynamic>> enqueueBulkExport(Map<String, Object?> values) =>
       _api.post(_exports,
           data: values, operation: 'attendance.exports.enqueue');
+
+  Future<Map<String, dynamic>> bulkExportHistory(
+          {required int offset, required int limit}) =>
+      _api.get(_exports,
+          queryParameters: {'offset': offset, 'limit': limit},
+          operation: 'attendance.exports.history');
 
   Future<Map<String, dynamic>> bulkExportStatus(String jobId) => _api.get(
         '$_exports/${Uri.encodeComponent(jobId)}',

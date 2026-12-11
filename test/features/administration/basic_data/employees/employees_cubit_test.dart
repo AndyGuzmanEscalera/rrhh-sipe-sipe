@@ -38,72 +38,62 @@ void main() {
       await cubit.close();
     });
 
-    test('filter dispara búsqueda con debounce', () async {
-      repository.listResult = Ok(
-        AdminPage(
-          items: [_entity],
-          page: 1,
-          pageSize: 20,
-          total: 1,
-          totalPages: 1,
-        ),
-      );
+    test('precarga y combina búsqueda, estado, unidad, contrato y turno',
+        () async {
+      repository.listResult = Ok(AdminPage(
+        items: [_entity, _inactive],
+        page: 1,
+        pageSize: 100,
+        total: 2,
+        totalPages: 1,
+      ));
       final cubit = EmployeesCubit(repository);
-      cubit.filter('juan');
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await cubit.get();
+      cubit.filter('PEREZ 123456');
+      await cubit.filterContractType('PLANTA');
+      await cubit.filterShift('turno-1');
+      cubit.filterUnit('u-1');
+      expect(cubit.state.list, [_entity]);
+      cubit.filterUnit('u-2');
+      expect(cubit.state.list, isEmpty);
+      cubit.filterUnit(null);
+      await cubit.filterActive(false);
+      expect(cubit.state.list, isEmpty);
+      await cubit.filterContractType(null);
+      await cubit.filterShift(null);
+      expect(cubit.state.list, [_inactive]);
+      expect(repository.listCalls, 1);
+      expect(repository.lastSearch, isNull);
+      expect(repository.lastIsActive, isNull);
       await cubit.close();
-
-      expect(repository.lastSearch, 'juan');
     });
 
-    test('changePage y changePageSize actualizan paginación', () async {
-      repository.listResult = Ok(
-        AdminPage(
-          items: [_entity],
-          page: 2,
-          pageSize: 20,
-          total: 100,
-          totalPages: 5,
-        ),
-      );
+    test('página y tamaño se aplican al catálogo en memoria', () async {
+      repository.listResult = Ok(AdminPage(
+        items: List.generate(
+            24,
+            (i) => EmployeeAdmin(
+                  id: 'e-$i',
+                  firstName: 'Nombre',
+                  lastName: '$i',
+                  isActive: true,
+                  createdAt: _date,
+                  updatedAt: _date,
+                )),
+        page: 1,
+        pageSize: 100,
+        total: 24,
+        totalPages: 1,
+      ));
       final cubit = EmployeesCubit(repository);
+      await cubit.get();
       await cubit.changePage(2);
       expect(cubit.state.page, 2);
-
-      repository.listResult = Ok(
-        AdminPage(
-          items: [_entity],
-          page: 1,
-          pageSize: 50,
-          total: 100,
-          totalPages: 2,
-        ),
-      );
+      expect(cubit.state.list, hasLength(4));
       await cubit.changePageSize(50);
       expect(cubit.state.pageSize, 50);
-      expect(repository.lastPage, 1);
-      expect(repository.lastPageSize, 50);
-      await cubit.close();
-    });
-
-    test('filtros de estado y reactivación conservan el contrato', () async {
-      final cubit = EmployeesCubit(repository);
-      await cubit.get();
-      expect(repository.lastIsActive, isTrue);
-      await cubit.filterActive(false);
-      expect(repository.lastIsActive, isFalse);
-      await cubit.changePage(2);
-      expect(repository.lastIsActive, isFalse);
-      await cubit.filterActive(null);
-      expect(repository.lastIsActive, isNull);
-      repository.listResult = Ok(AdminPage(
-          items: [_inactive], page: 1, pageSize: 20, total: 1, totalPages: 1));
-      await cubit.get();
-      repository.setActiveResult = Ok(_entity);
-      await cubit.reactivate(_inactive);
-      expect(repository.lastSetActive, isTrue);
-      expect(cubit.state.list.single.isActive, isTrue);
-      expect(cubit.state.total, 1);
+      expect(cubit.state.list, hasLength(24));
+      expect(repository.listCalls, 1);
       await cubit.close();
     });
 
@@ -167,12 +157,14 @@ final _entity = EmployeeAdmin(
   positionId: 'p-1',
   positionName: 'Técnico',
   isActive: true,
+  contractType: 'PLANTA',
+  assignedShiftId: 'turno-1',
   createdAt: _date,
   updatedAt: _date,
 );
 
 final _inactive = EmployeeAdmin(
-  id: 'e-1',
+  id: 'e-2',
   firstName: 'Juan',
   lastName: 'Pérez',
   documentNumber: '123456',
@@ -193,8 +185,7 @@ class _FakeEmployeesAdminRepository implements EmployeesAdminRepository {
   String? lastSearch;
   bool? lastIsActive;
   bool? lastSetActive;
-  int? lastPage;
-  int? lastPageSize;
+  int listCalls = 0;
 
   @override
   Future<Result<AdminPage<EmployeeAdmin>, Failure>> list({
@@ -211,8 +202,7 @@ class _FakeEmployeesAdminRepository implements EmployeesAdminRepository {
   }) async {
     lastSearch = search;
     lastIsActive = isActive;
-    lastPage = page;
-    lastPageSize = pageSize;
+    listCalls++;
     return listResult ??
         Ok(
           AdminPage(

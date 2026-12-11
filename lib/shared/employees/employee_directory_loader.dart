@@ -12,7 +12,7 @@ Future<Result<List<EmployeeAdmin>, Failure>> loadActiveEmployeeDirectory(
   while (true) {
     final result = await repository.employeesDirectory(
       page: page,
-      pageSize: 200,
+      pageSize: 100,
       isActive: true,
     );
     final failure = result.failureOrNull();

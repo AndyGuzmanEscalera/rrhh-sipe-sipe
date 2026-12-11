@@ -45,48 +45,57 @@ Future<String?> showInstitutionalTimePicker({
                 },
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 4,
                 children: [
-                  _SpinButton(
-                    icon: Icons.remove,
-                    onPressed: () {
-                      hour = (hour - 1 + 24) % 24;
-                      controller.text = formatInstitutionalTime(hour, minute);
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(formatInstitutionalTime(hour, minute),
-                        style: const TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w700)),
-                  ),
-                  _SpinButton(
-                    icon: Icons.add,
-                    onPressed: () {
-                      hour = (hour + 1) % 24;
-                      controller.text = formatInstitutionalTime(hour, minute);
-                    },
-                  ),
-                  const SizedBox(width: 16),
-                  _SpinButton(
-                    icon: Icons.remove,
-                    onPressed: () {
-                      minute = (minute - 5 + 60) % 60;
-                      controller.text = formatInstitutionalTime(hour, minute);
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text('min', style: TextStyle(color: UiColors.textSecondary)),
-                  ),
-                  _SpinButton(
-                    icon: Icons.add,
-                    onPressed: () {
-                      minute = (minute + 5) % 60;
-                      controller.text = formatInstitutionalTime(hour, minute);
-                    },
-                  ),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _SpinButton(
+                      icon: Icons.remove,
+                      onPressed: () {
+                        hour = (hour - 1 + 24) % 24;
+                        controller.text = formatInstitutionalTime(hour, minute);
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: ValueListenableBuilder(
+                        valueListenable: controller,
+                        builder: (context, value, _) => Text(value.text,
+                            style: const TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    _SpinButton(
+                      icon: Icons.add,
+                      onPressed: () {
+                        hour = (hour + 1) % 24;
+                        controller.text = formatInstitutionalTime(hour, minute);
+                      },
+                    ),
+                  ]),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _SpinButton(
+                      icon: Icons.remove,
+                      onPressed: () {
+                        minute = (minute - 5 + 60) % 60;
+                        controller.text = formatInstitutionalTime(hour, minute);
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text('min',
+                          style: TextStyle(color: UiColors.textSecondary)),
+                    ),
+                    _SpinButton(
+                      icon: Icons.add,
+                      onPressed: () {
+                        minute = (minute + 5) % 60;
+                        controller.text = formatInstitutionalTime(hour, minute);
+                      },
+                    ),
+                  ]),
                 ],
               ),
             ],
@@ -124,7 +133,8 @@ class _SpinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 40),
+        padding: EdgeInsets.zero,
         icon: Icon(icon, size: 18),
         onPressed: onPressed,
       );

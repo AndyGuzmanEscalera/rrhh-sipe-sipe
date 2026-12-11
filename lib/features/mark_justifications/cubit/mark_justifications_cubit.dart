@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:failures/failures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/shared/employees/employee_directory_catalog.dart';
@@ -22,7 +21,8 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
     emit(state.copyWith(loading: true));
     final shifts = await _repository.workShifts();
     shifts.when(
-      ok: (rows) => emit(state.copyWith(shifts: rows.where((s) => s.active).toList())),
+      ok: (rows) =>
+          emit(state.copyWith(shifts: rows.where((s) => s.active).toList())),
       err: (_) {},
     );
     await Future.wait([
@@ -41,7 +41,8 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
     );
     if (isClosed) return;
     result.when(
-      ok: (rows) => emit(state.copyWith(items: rows, loading: false, error: '')),
+      ok: (rows) =>
+          emit(state.copyWith(items: rows, loading: false, error: '')),
       err: (failure) =>
           emit(state.copyWith(loading: false, error: failure.message)),
     );
@@ -114,42 +115,18 @@ class MarkJustificationsCubit extends Cubit<MarkJustificationsState> {
     List<String> shiftIds = const [],
     List<String> employeeIds = const [],
   }) async {
-    if (scopeType == 'employees') return employeeIds.length;
-    if (scopeType == 'shifts') {
-      final ids = <String>{};
-      for (final shiftId in shiftIds) {
-        var page = 1;
-        while (true) {
-          final result = await _repository.employeesDirectory(
-            page: page,
-            pageSize: 200,
-            isActive: true,
-            shiftId: shiftId,
-          );
-          if (result case Err()) return null;
-          final data = result.valueOrNull()!;
-          ids.addAll(data.items.map((e) => e.id));
-          if (page >= data.totalPages) break;
-          page++;
-        }
-      }
-      return ids.length;
-    }
-    var total = 0;
-    var page = 1;
-    while (true) {
-      final result = await _repository.employeesDirectory(
-        page: page,
-        pageSize: 200,
-        isActive: true,
-      );
-      if (result case Err()) return null;
-      final data = result.valueOrNull()!;
-      total += data.items.length;
-      if (page >= data.totalPages) break;
-      page++;
-    }
-    return total;
+    if (scopeType == 'employees') return employeeIds.toSet().length;
+    await _employeeDirectory.ensureLoaded(_repository);
+    if (!_employeeDirectory.catalog.ready) return null;
+    final rows = _employeeDirectory.catalog.items;
+    final selectedShifts = shiftIds.toSet();
+    return rows
+        .where((row) =>
+            scopeType != 'shifts' ||
+            selectedShifts.contains(row.assignedShiftId))
+        .map((row) => row.id)
+        .toSet()
+        .length;
   }
 
   Future<void> loadHistory(String id) async {

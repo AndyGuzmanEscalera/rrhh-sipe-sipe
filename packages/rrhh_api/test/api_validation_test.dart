@@ -21,7 +21,8 @@ class _Adapter implements HttpClientAdapter {
 void main() {
   for (final acceptStatus in [true, false]) {
     for (final entry in {
-      'correspondencia_unavailable': 'Correspondencia no está disponible',
+      'correspondencia_unavailable':
+          'No se pudo cargar la información de funcionarios',
       'biometric_api_unavailable': 'La API biométrica no está disponible',
       'biometric_device_unreachable': 'el dispositivo está desconectado',
       'parameters_overlap': 'La vigencia se superpone',

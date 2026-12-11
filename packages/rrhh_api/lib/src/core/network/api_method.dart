@@ -31,7 +31,9 @@ class ApiMethod {
       send: () => dio.get<dynamic>(
         path,
         queryParameters: queryParameters,
-        options: receiveTimeout == null ? null : Options(receiveTimeout: receiveTimeout),
+        options: receiveTimeout == null
+            ? null
+            : Options(receiveTimeout: receiveTimeout),
       ),
     );
   }
@@ -367,7 +369,7 @@ class ApiMethod {
   }
 
   Exception _exceptionForStatus(int statusCode, dynamic data) {
-    final message = _extractMessage(data);
+    final message = _extractMessage(data, status: statusCode);
     switch (statusCode) {
       case 401:
         return UnauthorizedException(message, statusCode: statusCode);
@@ -436,7 +438,7 @@ class ApiMethod {
   Exception _mapDioException(DioException e) {
     final status = e.response?.statusCode;
     final data = e.response?.data;
-    final backendMessage = _extractMessage(data);
+    final backendMessage = _extractMessage(data, status: status);
 
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
@@ -500,15 +502,18 @@ class ApiMethod {
     }
   }
 
-  String? _extractMessage(dynamic data) {
+  String? _extractMessage(dynamic data, {int? status}) {
+    const serverError =
+        'No se pudo completar la operación. Intente nuevamente.';
+    final isServerError = status != null && status >= 500;
     if (data is Map) {
       final detail = data['detail'];
       if (detail is Map) {
         final code = detail['code']?.toString() ?? '';
         if (code.startsWith('correspondencia_')) {
           return code == 'correspondencia_rejected'
-              ? 'Correspondencia rechazó la sesión o los permisos.'
-              : 'Correspondencia no está disponible. Intente nuevamente.';
+              ? 'La sesión expiró o no tiene permisos para consultar funcionarios.'
+              : 'No se pudo cargar la información de funcionarios. Intente nuevamente.';
         }
         if (code.startsWith('biometric_api_')) {
           return 'La API biométrica no está disponible. Intente nuevamente.';
@@ -525,12 +530,14 @@ class ApiMethod {
         if (code == 'permission_denied') {
           return 'No tiene permisos para esta operación.';
         }
+        if (isServerError) return serverError;
         final apiMessage = detail['message']?.toString().trim();
         if (apiMessage != null && apiMessage.isNotEmpty) {
           return apiMessage;
         }
         return 'No se pudo completar la operación. Revise la configuración o intente nuevamente.';
       }
+      if (isServerError) return serverError;
       if (detail is String && detail.isNotEmpty) return detail;
       if (detail is List && detail.isNotEmpty) {
         return detail

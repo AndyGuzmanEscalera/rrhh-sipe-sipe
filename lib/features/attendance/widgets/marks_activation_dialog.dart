@@ -71,8 +71,9 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
               child: const Text('Cancelar')),
           FilledButton(
             onPressed: () {
-              if (active || form.currentState!.validate())
+              if (active || form.currentState!.validate()) {
                 Navigator.pop(context, true);
+              }
             },
             child: const Text('Confirmar'),
           ),

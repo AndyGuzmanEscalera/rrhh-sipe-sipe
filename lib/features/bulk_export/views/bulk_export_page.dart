@@ -153,8 +153,9 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                     onChanged: state.loading
                         ? null
                         : (value) {
-                            if (value != null)
+                            if (value != null) {
                               setState(() => _outputFormat = value);
+                            }
                           },
                   ),
                   const SizedBox(height: 14),

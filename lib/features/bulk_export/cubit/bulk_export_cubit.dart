@@ -55,7 +55,7 @@ class BulkExportCubit extends Cubit<BulkExportState> {
     );
   }
 
-  Future<void> startJob() async {
+  Future<void> startJob({String outputFormat = 'zip'}) async {
     final from = state.dateFrom;
     final to = state.dateTo;
     if (from == null || to == null) {
@@ -67,6 +67,7 @@ class BulkExportCubit extends Cubit<BulkExportState> {
       dateFrom: from,
       dateTo: to,
       contractFilters: state.contractFilters,
+      outputFormat: outputFormat,
     );
     if (isClosed) return;
     result.when(

@@ -805,23 +805,16 @@ class _DailyReportTableState extends State<_DailyReportTable> {
     final onChanged = widget.onMarksChanged;
     final shiftId =
         widget.shiftId.isNotEmpty ? widget.shiftId : day.scheduleShiftId;
-    if (canReview && (shiftId == null || shiftId.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'No hay turno asignado para este día; asigne un turno antes de revisar marcaciones.'),
-      ));
-      return;
-    }
     final saved = await showDialog<bool>(
         context: context,
         builder: (context) => canReview
             ? MarkReviewDialog(
                 day: day,
                 employeeId: widget.employeeId,
-                save: (decisions, reason) => sl<AttendanceRepository>()
+                save: shiftId == null || shiftId.isEmpty ? null : (decisions, reason) => sl<AttendanceRepository>()
                     .reviewMarks(
                         widget.employeeId,
-                        shiftId!,
+                        shiftId,
                         DateFormat('yyyy-MM-dd').format(day.date),
                         decisions,
                         reason),

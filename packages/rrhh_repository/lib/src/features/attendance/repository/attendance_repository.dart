@@ -229,6 +229,11 @@ class AttendanceRepository {
         await _api.reviewMarks(employeeId, shiftId, day, decisions, reason);
       });
 
+  Future<Result<void, Failure>> setWorkdayMarksActive(
+          String employeeId, DateTime day, bool active, String? reason) =>
+      _read('setWorkdayMarksActive', () =>
+          _api.setWorkdayMarksActive(employeeId, _dateOnly(day), active, reason));
+
   Future<Result<List<ServerExitAuthorization>, Failure>> listExitSlips(
     String employeeId, {
     String? from,
@@ -439,9 +444,11 @@ class AttendanceRepository {
     required DateTime dateFrom,
     required DateTime dateTo,
     List<String> contractFilters = const [],
+    String outputFormat = 'zip',
   }) =>
       _read('startBulkExport', () async {
         return BulkExportJob.fromJson(await _api.enqueueBulkExport({
+          if (outputFormat != 'zip') 'output_format': outputFormat,
           'date_from': _dateOnly(dateFrom),
           'date_to': _dateOnly(dateTo),
           'contract_filters': contractFilters,

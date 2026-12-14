@@ -39,6 +39,7 @@ class _BulkExportForm extends StatefulWidget {
 class _BulkExportFormState extends State<_BulkExportForm> {
   String _query = '';
   String? _status;
+  String _outputFormat = 'pdf';
 
   @override
   void initState() {
@@ -102,11 +103,6 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                     fontWeight: FontWeight.w800,
                   ),
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Genere informes PDF de asistencia por contrato en un archivo ZIP.',
-              style: TextStyle(color: UiColors.textSecondary),
-            ),
             const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(14),
@@ -144,6 +140,24 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    value: _outputFormat,
+                    decoration: const InputDecoration(labelText: 'Formato'),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'pdf', child: Text('PDF consolidado')),
+                      DropdownMenuItem(
+                          value: 'zip',
+                          child: Text('ZIP con PDF individuales')),
+                    ],
+                    onChanged: state.loading
+                        ? null
+                        : (value) {
+                            if (value != null)
+                              setState(() => _outputFormat = value);
+                          },
+                  ),
+                  const SizedBox(height: 14),
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,
@@ -155,7 +169,10 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                       ),
                       if (canManage)
                         FilledButton.icon(
-                          onPressed: state.loading ? null : cubit.startJob,
+                          onPressed: state.loading
+                              ? null
+                              : () =>
+                                  cubit.startJob(outputFormat: _outputFormat),
                           icon: const Icon(Icons.play_arrow_rounded, size: 18),
                           label: const Text('Iniciar exportación'),
                         ),
@@ -213,9 +230,11 @@ class _BulkExportFormState extends State<_BulkExportForm> {
                         final bytes = await cubit.download(job);
                         if (bytes == null || !context.mounted) return;
                         await const PlatformFileDownloadService().downloadBytes(
-                          filename: 'asistencia_${job.id}.zip',
+                          filename: job.filename ?? 'asistencia_${job.id}.zip',
                           bytes: bytes,
-                          mimeType: 'application/zip',
+                          mimeType: job.outputFormat == 'pdf'
+                              ? 'application/pdf'
+                              : 'application/zip',
                         );
                       },
               ),

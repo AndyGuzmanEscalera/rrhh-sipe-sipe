@@ -18,7 +18,7 @@ class MarkReviewDialog extends StatefulWidget {
 
   final ServerAttendanceDay day;
   final String employeeId;
-  final Future<Result<void, Failure>> Function(Map<String, String>, String)
+  final Future<Result<void, Failure>> Function(Map<String, String>, String)?
       save;
 
   @override
@@ -37,10 +37,67 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
   String _reason = '';
   String? _error;
   bool _saving = false;
+  bool get _canEditMarks =>
+      widget.save != null && widget.day.workdayMarksActive;
+
+  Future<void> _changeWorkdayActivation() async {
+    final active = !widget.day.workdayMarksActive;
+    final label = active
+        ? 'Reactivar marcaciones del día'
+        : 'Desactivar marcaciones del día';
+    final form = GlobalKey<FormState>();
+    var reason = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(label),
+        content: active
+            ? const Text(
+                'Se restaurará la evaluación con las revisiones individuales vigentes.')
+            : Form(
+                key: form,
+                child: TextFormField(
+                  decoration: const InputDecoration(labelText: 'Motivo'),
+                  maxLength: 300,
+                  onChanged: (value) => reason = value.trim(),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Indique el motivo de desactivación.'
+                      : null,
+                ),
+              ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (active || form.currentState!.validate())
+                Navigator.pop(context, true);
+            },
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final result = await sl<AttendanceRepository>().setWorkdayMarksActive(
+        widget.employeeId, widget.day.date, active, active ? null : reason);
+    if (!mounted) return;
+    result.when(
+      ok: (_) => Navigator.pop(context, true),
+      err: (failure) => setState(() {
+        _saving = false;
+        _error = failure.message;
+      }),
+    );
+  }
 
   bool _justifiesMissing(String kind) => widget.day.exitAuthorizations.any(
-      (auth) =>
-          auth.isActive && auth.justifiedMissingEvents.contains(kind));
+      (auth) => auth.isActive && auth.justifiedMissingEvents.contains(kind));
 
   bool _hasMark(String kind) => switch (kind) {
         'morning_entry' => widget.day.morningEntry != null,
@@ -51,6 +108,7 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
       };
 
   bool _isActive(String recordId) {
+    if (!widget.day.workdayMarksActive) return false;
     final decision = _decisions[recordId];
     return decision == null
         ? !widget.day.excludedRecordIds.contains(recordId)
@@ -86,7 +144,8 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
       });
 
   Future<void> _save({bool reset = false}) async {
-    if (_saving) return;
+    final save = widget.save;
+    if (_saving || !_canEditMarks || save == null) return;
     if (!_form.currentState!.validate()) {
       final field = _reasonField.currentContext;
       if (field != null) {
@@ -102,7 +161,7 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
     final markChanged = reset || _decisions.isNotEmpty;
     if (markChanged) {
       final markResult =
-          await widget.save(reset ? {} : Map.of(_decisions), _reason.trim());
+          await save(reset ? {} : Map.of(_decisions), _reason.trim());
       if (!mounted) return;
       final markOk = markResult.when(ok: (_) => true, err: (_) => false);
       if (!markOk) {
@@ -186,6 +245,22 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(day.workdayMarksActive
+                              ? 'Jornada activa'
+                              : 'Marcaciones del día desactivadas'),
+                          TextButton(
+                            onPressed:
+                                _saving ? null : _changeWorkdayActivation,
+                            child: Text(day.workdayMarksActive
+                                ? 'Desactivar marcaciones del día'
+                                : 'Reactivar marcaciones del día'),
+                          ),
+                        ],
+                      ),
                       _ReviewSchedule(day: day, labels: labels),
                       const SizedBox(height: 10),
                       for (final kind in day.eventKinds)
@@ -214,38 +289,41 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                                     .containsKey(_decisions[mark.recordId])
                                 ? _decisions[mark.recordId]!
                                 : 'automatic',
-                            onToggle: _saving
+                            onToggle: _saving || !_canEditMarks
                                 ? null
                                 : (active) => _setActive(mark.recordId, active),
-                            onClassify: _saving || !_isActive(mark.recordId)
+                            onClassify: _saving ||
+                                    !_canEditMarks ||
+                                    !_isActive(mark.recordId)
                                 ? null
                                 : (value) => _classify(mark.recordId, value!),
                           ),
                         ),
                       const SizedBox(height: 6),
-                      TextFormField(
-                        key: _reasonField,
-                        decoration: const InputDecoration(
-                          labelText: 'Motivo de la corrección',
-                          hintText:
-                              'Describe por qué se corrigen las marcaciones',
-                          border: OutlineInputBorder(),
-                          alignLabelWithHint: true,
+                      if (_canEditMarks)
+                        TextFormField(
+                          key: _reasonField,
+                          decoration: const InputDecoration(
+                            labelText: 'Motivo de la corrección',
+                            hintText:
+                                'Describe por qué se corrigen las marcaciones',
+                            border: OutlineInputBorder(),
+                            alignLabelWithHint: true,
+                          ),
+                          enabled: !_saving,
+                          minLines: 2,
+                          maxLines: 3,
+                          maxLength: 300,
+                          onChanged: (value) => _reason = value,
+                          validator: (value) {
+                            final needsReason = _decisions.isNotEmpty;
+                            if (!needsReason) return null;
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Ingrese un motivo.';
+                            }
+                            return null;
+                          },
                         ),
-                        enabled: !_saving,
-                        minLines: 2,
-                        maxLines: 3,
-                        maxLength: 300,
-                        onChanged: (value) => _reason = value,
-                        validator: (value) {
-                          final needsReason = _decisions.isNotEmpty;
-                          if (!needsReason) return null;
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Ingrese un motivo.';
-                          }
-                          return null;
-                        },
-                      ),
                     ],
                   ),
                 ),
@@ -275,29 +353,32 @@ class _MarkReviewDialogState extends State<MarkReviewDialog> {
                             _saving ? null : () => Navigator.pop(context),
                         child: const Text('Cancelar'),
                       ),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          textStyle: actionText,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
+                      if (_canEditMarks)
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            textStyle: actionText,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
+                          ),
+                          onPressed: _saving || day.manualDecisions.isEmpty
+                              ? null
+                              : () => _save(reset: true),
+                          icon: const Icon(Icons.restart_alt, size: 17),
+                          label:
+                              const Text('Restablecer evaluación automática'),
                         ),
-                        onPressed: _saving || day.manualDecisions.isEmpty
-                            ? null
-                            : () => _save(reset: true),
-                        icon: const Icon(Icons.restart_alt, size: 17),
-                        label: const Text('Restablecer evaluación automática'),
-                      ),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          textStyle: actionText,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
+                      if (_canEditMarks)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            textStyle: actionText,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                          ),
+                          onPressed: _saving ? null : _save,
+                          icon: const Icon(Icons.save_outlined, size: 17),
+                          label: Text(
+                              _saving ? 'Guardando…' : 'Guardar correcciones'),
                         ),
-                        onPressed: _saving ? null : _save,
-                        icon: const Icon(Icons.save_outlined, size: 17),
-                        label: Text(
-                            _saving ? 'Guardando…' : 'Guardar correcciones'),
-                      ),
                     ],
                   ),
                 ],
@@ -340,7 +421,6 @@ class _MissingMarkRow extends StatelessWidget {
         ]),
       );
 }
-
 
 class _ReviewSchedule extends StatelessWidget {
   const _ReviewSchedule({required this.day, required this.labels});

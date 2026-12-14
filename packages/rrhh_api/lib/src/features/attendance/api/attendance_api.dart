@@ -206,6 +206,16 @@ class AttendanceApi {
         operation: 'attendance.reviewMarks',
       );
 
+  Future<void> setWorkdayMarksActive(
+      String employeeId, String day, bool active, String? reason) async {
+    await _api.requestWithoutBodyLogging(
+      '/rrhh/attendance/employees/$employeeId/days/$day/activation',
+      method: 'PUT',
+      data: {'is_active': active, 'reason': reason},
+      operation: 'attendance.workdayActivation',
+    );
+  }
+
   Future<List<Map<String, dynamic>>> listExitAuthorizations(
     String employeeId, {
     String? from,

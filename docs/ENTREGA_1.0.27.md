@@ -12,6 +12,14 @@ Tras desplegar la API 1.0.27, ejecutar en PostgreSQL si los turnos existentes no
 
 `scripts/sql/backfill_working_weekdays.sql` (en el repo API).
 
+## SHA
+
+| Componente | SHA |
+|------------|-----|
+| Frontend `main` | `bfffba54cc9e5bd687a668b992c5680879ae8d14` |
+| API `develop` | `ce75c3595a29c0b668251e821c87c85241358442` |
+| Deploy `main` | `e4da761dbecafeff5a5312b31ce92b9113d1d7c1` (`qa-ce75c3595a29`) |
+
 ## Publicación
 
 ```powershell

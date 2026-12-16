@@ -16,8 +16,9 @@
 
 ### P0 papeletas / atrasos (07/12/2026)
 
-- Fix en `apply_exit_authorizations(authorization_aware=True)`. Detalle: `docs/P0_PAPELETA_ATRASO_2026-12-07.md` (repo API).
-- Recálculo al consultar informe; no altera RAW.
+- Recálculo de `late_seconds` con **ancla** al fin de autorización + tolerancias (`exit_authorization_eval.py`); no suma atrasos contra 08:00 ni 188+30 (218).
+- `ATTENDANCE_ORDERED_MARKS=true` por defecto en API (contingencia: `false`).
+- SERVITHOR: `docs/SERVITHOR_RELEASE_1.0.27.md` (repo API).
 
 ## Pruebas
 
@@ -33,9 +34,9 @@ flutter test
 
 | Componente | SHA |
 |------------|-----|
-| Frontend `main` | `0b66974c29a98fdfbd8124daa304c2ed189f3992` |
-| API `develop` | `4276f249d4fe2abe830f47cef081cefe68f49b34` |
-| Deploy `main` | `ff660ff518d25e375a9e61bc1075fce0158be89e` (`qa-4276f249d4fe`) |
+| Frontend `main` | `0ddec5b` (1.0.27+1, sin cambio binario P0) |
+| API `develop` | `9b43a0203807fc41a5d8c2d65e49799d2464bcbb` |
+| Deploy `main` | tras push → `qa-9b43a0203807` |
 
 ## Publicación
 

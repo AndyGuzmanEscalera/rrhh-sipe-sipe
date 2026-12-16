@@ -1,6 +1,14 @@
-# RRHH 1.0.27+1 — Días no laborables en detalle diario
+# RRHH 1.0.27+1 — Días no laborables + papeletas P0
 
-## Cambio
+## Cambios
+
+### P0 papeletas / atrasos (07/12/2026)
+
+- **Causa:** en `apply_exit_authorizations(authorization_aware=True)` se sumaban atrasos de eventos cubiertos por la papeleta y las incidencias `LATE` no se filtraban → p. ej. **218 min** y OBSERVACIÓN con comisión 08:00–11:30.
+- **Fix (API):** recálculo de `late_seconds` e incidencias alineado al retorno autorizado (ancla fin de papeleta). Ver `docs/P0_PAPELETA_ATRASO_2026-12-07.md` en el repo API.
+- **Recálculo:** no toca RAW; al desplegar API 1.0.27 se refresca al consultar informe/PDF/ZIP.
+
+### Días no laborables en detalle diario
 
 - El motor resuelve obligación de asistencia por **`working_weekdays` del turno** y **calendario por funcionario**; ya no replica el horario en sábados/domingos sin configuración.
 - Detalle, dashboard, PDF y ZIP consumen el mismo `filter_detail_days` del API.

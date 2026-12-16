@@ -114,9 +114,9 @@ Leyenda: **APROBADO** | **PENDIENTE** (requiere UAT en QA/SERVITHOR) | **BLOQUEA
 
 | Artefacto | Rama | SHA |
 |-----------|------|-----|
-| Frontend | `main` | Ver `git log -1` tras commit de cierre |
-| API | `develop` | Ver `git log -1` tras commit de cierre |
-| Deploy | `main` | Tras `prepare_deploy.py` (release `qa-<12 chars SHA>`) |
+| Frontend | `main` | `5938ba46…` (docs aceptación; feature 1.0.26 `a238a1a`) |
+| API | `develop` | `570f811f59f664eda1f0db1d8233daed21287d4a` |
+| Deploy | `main` | `qa-570f811f59f6` → `570f811f59f664eda1f0db1d8233daed21287d4a` |
 
 ### Cloudflare Pages (frontend)
 

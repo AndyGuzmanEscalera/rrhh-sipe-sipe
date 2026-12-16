@@ -29,13 +29,13 @@ cd c:\Andy\proyectos\rrhh_sipe_sipe
 flutter test
 ```
 
-## SHA (actualizar tras push de esta entrega)
+## SHA
 
 | Componente | SHA |
 |------------|-----|
-| Frontend `main` | *(tras commit)* |
-| API `develop` | *(tras commit)* |
-| Deploy `main` | *(tras `prepare_deploy`)* |
+| Frontend `main` | `0b66974c29a98fdfbd8124daa304c2ed189f3992` |
+| API `develop` | `4276f249d4fe2abe830f47cef081cefe68f49b34` |
+| Deploy `main` | `ff660ff518d25e375a9e61bc1075fce0158be89e` (`qa-4276f249d4fe`) |
 
 ## Publicación
 

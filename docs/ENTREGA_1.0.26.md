@@ -28,4 +28,6 @@ node tool/build_web.mjs
 
 **Frontend (SERVITHOR u otro host estático):** publicar `build/web` generado tras el SHA anterior.
 
-**API (repo deploy):** en el clon de `rrhh_sipe_sipe_api_deploy`, actualizar `release.json` / imagen con SOURCE SHA `3ac6b69…`, luego el flujo habitual (`preflight.sh`, `validate_release.sh`, `deploy.sh`, `healthcheck.sh`) cuando corresponda en QA.
+**API (repo deploy):** ver `docs/ACEPTACION_CIERRE_DICIEMBRE_2026.md` y `docs/PRODUCCION_1.0.26.md` en la API.
+
+**Matriz de aceptación:** [ACEPTACION_CIERRE_DICIEMBRE_2026.md](./ACEPTACION_CIERRE_DICIEMBRE_2026.md)

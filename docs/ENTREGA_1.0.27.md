@@ -36,7 +36,7 @@ flutter test
 |------------|-----|
 | Frontend `main` | `0ddec5b` (1.0.27+1, sin cambio binario P0) |
 | API `develop` | `9b43a0203807fc41a5d8c2d65e49799d2464bcbb` |
-| Deploy `main` | tras push → `qa-9b43a0203807` |
+| Deploy `main` | `d5258b6982e41ebec2e20cf46aabb653dc9c17ca` (`qa-9b43a0203807`) |
 
 ## Publicación
 

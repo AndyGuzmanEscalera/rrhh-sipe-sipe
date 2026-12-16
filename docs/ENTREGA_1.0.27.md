@@ -1,32 +1,41 @@
-# RRHH 1.0.27+1 — Días no laborables + papeletas P0
+# RRHH 1.0.27+1 — Presentación lun–vie + papeletas P0
 
 ## Cambios
 
+### Fines de semana (solo presentación)
+
+- **No** se modifica el motor de asistencia, turnos, horarios ni registros históricos.
+- **No** ejecutar `backfill_working_weekdays.sql`.
+- `filter_detail_days` / `include_day_in_detail` (`day_detail.py`) excluyen **sábado y domingo** de:
+  - resumen y detalle del informe individual,
+  - PDF individual,
+  - exportación masiva PDF y ZIP,
+  - agregados del dashboard (vía mismo `ReportService`).
+- Se listan **todos los lunes a viernes ya transcurridos** del período, con o sin marcaciones; **sin fechas futuras**.
+- Las marcaciones **RAW** siguen disponibles en **Evidencias** (incluidos fines de semana).
+
 ### P0 papeletas / atrasos (07/12/2026)
 
-- **Causa:** en `apply_exit_authorizations(authorization_aware=True)` se sumaban atrasos de eventos cubiertos por la papeleta y las incidencias `LATE` no se filtraban → p. ej. **218 min** y OBSERVACIÓN con comisión 08:00–11:30.
-- **Fix (API):** recálculo de `late_seconds` e incidencias alineado al retorno autorizado (ancla fin de papeleta). Ver `docs/P0_PAPELETA_ATRASO_2026-12-07.md` en el repo API.
-- **Recálculo:** no toca RAW; al desplegar API 1.0.27 se refresca al consultar informe/PDF/ZIP.
+- Fix en `apply_exit_authorizations(authorization_aware=True)`. Detalle: `docs/P0_PAPELETA_ATRASO_2026-12-07.md` (repo API).
+- Recálculo al consultar informe; no altera RAW.
 
-### Días no laborables en detalle diario
+## Pruebas
 
-- El motor resuelve obligación de asistencia por **`working_weekdays` del turno** y **calendario por funcionario**; ya no replica el horario en sábados/domingos sin configuración.
-- Detalle, dashboard, PDF y ZIP consumen el mismo `filter_detail_days` del API.
-- UI de turnos: selector de días laborables (ISO 1–7).
+```powershell
+cd c:\dev\rrhh_sipe_sipe_api
+python -m pytest tests/test_day_detail.py tests/test_weekend_presentation.py tests/test_exit_authorizations.py -q
 
-## Backend requerido
+cd c:\Andy\proyectos\rrhh_sipe_sipe
+flutter test
+```
 
-Tras desplegar la API 1.0.27, ejecutar en PostgreSQL si los turnos existentes no tienen patrón:
-
-`scripts/sql/backfill_working_weekdays.sql` (en el repo API).
-
-## SHA
+## SHA (actualizar tras push de esta entrega)
 
 | Componente | SHA |
 |------------|-----|
-| Frontend `main` | `bcc5f60` (docs); binario **1.0.27+1** `bfffba5` |
-| API `develop` | `05a074c8577dccb944aad46efae51621bc1c0992` |
-| Deploy `main` | `ace7909…` (`qa-05a074c8577d`) |
+| Frontend `main` | *(tras commit)* |
+| API `develop` | *(tras commit)* |
+| Deploy `main` | *(tras `prepare_deploy`)* |
 
 ## Publicación
 
@@ -35,3 +44,5 @@ cd c:\Andy\proyectos\rrhh_sipe_sipe
 flutter test
 node tool/build_web.mjs
 ```
+
+**No desplegar automáticamente.** En servidor, cuando RH apruebe: `preflight.sh`, `validate_release.sh`, `deploy.sh`.

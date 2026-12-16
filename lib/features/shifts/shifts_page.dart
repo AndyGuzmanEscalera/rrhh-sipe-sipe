@@ -219,8 +219,6 @@ class _ShiftFormState extends State<_ShiftForm> {
   );
   bool _saving = false;
   String? _error;
-  static const _weekdayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  late Set<int> _workingWeekdays = Set<int>.from(widget.shift?.workingWeekdays ?? const [1, 2, 3, 4, 5]);
 
   ShiftBlock? _block(int index) {
     final blocks = widget.shift?.blocks ?? const [];
@@ -311,15 +309,10 @@ class _ShiftFormState extends State<_ShiftForm> {
       _saving = true;
       _error = null;
     });
-    if (_workingWeekdays.isEmpty) {
-      setState(() => _error = 'Seleccione al menos un día laborable del turno.');
-      return;
-    }
     final result = await widget.repository.saveShift(widget.shift?.id, {
       'name': _name.text.trim(),
       'description':
           _description.text.trim().isEmpty ? null : _description.text.trim(),
-      'working_weekdays': _workingWeekdays.toList()..sort(),
       'blocks': resolved.map((block) => block.toShiftBlock().toJson()).toList(),
     });
     if (!mounted) return;
@@ -362,30 +355,6 @@ class _ShiftFormState extends State<_ShiftForm> {
                         maxLength: 500,
                         decoration: const InputDecoration(
                             labelText: 'Descripción (opcional)')),
-                    const SizedBox(height: 12),
-                    Text('Días laborables del turno',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: UiColors.textPrimary)),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (var i = 1; i <= 7; i++)
-                          FilterChip(
-                            label: Text(_weekdayLabels[i - 1]),
-                            selected: _workingWeekdays.contains(i),
-                            onSelected: (value) => setState(() {
-                              if (value) {
-                                _workingWeekdays.add(i);
-                              } else {
-                                _workingWeekdays.remove(i);
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
                     const SizedBox(height: 12),
                     Text('Tipo de horario',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(

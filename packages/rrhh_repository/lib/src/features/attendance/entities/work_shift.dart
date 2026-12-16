@@ -35,10 +35,7 @@ class WorkShift {
         blocks = (json['blocks'] as List)
             .map((item) =>
                 ShiftBlock.fromJson(Map<String, dynamic>.from(item as Map)))
-            .toList(growable: false),
-        workingWeekdays = List<int>.from(
-            (json['working_weekdays'] as List?) ?? const [1, 2, 3, 4, 5],
-            growable: false);
+            .toList(growable: false);
 
   final String id, name;
   final String? description;
@@ -46,7 +43,6 @@ class WorkShift {
   final int assignedCount;
   final DateTime effectiveFrom;
   final List<ShiftBlock> blocks;
-  final List<int> workingWeekdays;
 }
 
 class EmployeeShiftSnapshot {

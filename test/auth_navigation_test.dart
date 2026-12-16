@@ -184,7 +184,7 @@ class _AttendanceRange extends Fake implements AttendanceRepository {
     return ok(AttendanceReport.fromJson({
       'employee': employeeJson(id: id, name: 'Persona Sintética'),
       'period': {'start_date': from, 'end_exclusive': to},
-      'days': [dayJson(date: from, empty: empty)],
+      'days': empty ? <Map<String, dynamic>>[] : [dayJson(date: from, empty: empty)],
     }));
   }
 }
@@ -272,7 +272,7 @@ void main() {
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
     expect(reports.requests.last.$2, iso.format(DateTime(now.year, now.month)));
-    expect(find.textContaining('No existen marcaciones'), findsOneWidget);
+    expect(find.textContaining('No hay jornadas evaluables'), findsOneWidget);
     reports.fail = true;
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();

@@ -277,6 +277,14 @@ void main() {
   testWidgets('Día NO_DATA y reporte sin días no presumen ausencia',
       (tester) async {
     final repository = FakeAttendanceRepository();
+    final noDataMap = Map<String, dynamic>.from(reportJson());
+    final days = List<Map<String, dynamic>>.from(noDataMap['days'] as List);
+    days[1] = dayJson(date: '2026-10-02', status: 'NO_DATA', empty: true);
+    noDataMap['days'] = days;
+    final calendar = List<Map<String, dynamic>>.from(noDataMap['calendar'] as List);
+    calendar[1] = {...calendar[1], 'status': 'NO_DATA'};
+    noDataMap['calendar'] = calendar;
+    repository.reportResult = ok(AttendanceReport.fromJson(noDataMap));
     final cubit = AttendanceReportCubit(repository);
     await cubit.load('employee-1', attendanceTestFilter);
     await showReport(tester, cubit);
@@ -302,7 +310,7 @@ void main() {
     await cubit.load('employee-1', attendanceTestFilter);
     await showReport(tester, cubit);
     expect(find.bySemanticsLabel('01/10/2026 Observación'), findsOneWidget);
-    expect(find.bySemanticsLabel('02/10/2026 Sin datos'), findsOneWidget);
+    expect(find.bySemanticsLabel('02/10/2026 Anomalía'), findsOneWidget);
     expect(find.byType(AttendanceStatusBadge),
         findsNothing); // No día seleccionado, sin estado recalculado.
     await tester.pumpWidget(const SizedBox());

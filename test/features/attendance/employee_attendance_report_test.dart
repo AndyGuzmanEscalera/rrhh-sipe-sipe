@@ -69,25 +69,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-      'Los días sin marcación se ocultan por defecto y se pueden mostrar',
+  testWidgets('El detalle muestra jornadas laborables sin marcación biométrica',
       (tester) async {
     await show(tester);
 
-    // El fixture tiene un día con marcaciones (01/10) y uno sin (02/10).
     expect(find.text('01/10/2026'), findsOneWidget);
-    expect(find.text('02/10/2026'), findsNothing);
-    expect(find.text('Mostrar días sin marcación'), findsOneWidget);
-    final toggle = find.byType(Checkbox).last;
-
-    // Al activar el control aparecen también los días sin marcación.
-    await tapVisible(tester, toggle);
     expect(find.text('02/10/2026'), findsOneWidget);
-
-    // Al desactivarlo se ocultan de nuevo. Solo cambia la vista.
-    await tapVisible(tester, find.byType(Checkbox).last);
-    expect(find.text('02/10/2026'), findsNothing);
-    expect(find.text('01/10/2026'), findsOneWidget);
+    expect(find.text('Mostrar días sin marcación'), findsNothing);
+    expect(find.text('2 jornadas evaluadas en el período'), findsOneWidget);
   });
 
   testWidgets('La tabla del reporte no muestra la columna Turno',

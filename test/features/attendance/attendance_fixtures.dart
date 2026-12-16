@@ -30,7 +30,7 @@ Map<String, dynamic> employeeJson(
       'item_code': null,
     };
 Map<String, dynamic> summaryJson() => {
-      'days_evaluated': 1,
+      'days_evaluated': 2,
       'normal_days': 0,
       'observation_days': 1,
       'anomaly_days': 0,
@@ -80,7 +80,8 @@ Map<String, dynamic> generationJson({bool ready = true, bool empty = false}) =>
 Map<String, dynamic> dayJson(
         {String date = '2026-10-01',
         String status = 'OBSERVATION',
-        bool empty = false}) =>
+        bool empty = false,
+        double? absenceMinutes}) =>
     {
       'date': date,
       'status': status,
@@ -98,7 +99,7 @@ Map<String, dynamic> dayJson(
       'late_minutes': empty ? null : 5.0,
       'early_exit_minutes': null,
       'gross_early_exit_minutes': empty ? null : 10.0,
-      'absence_minutes': null,
+      'absence_minutes': absenceMinutes,
       'non_evaluable_minutes': null,
       'overtime_minutes': null,
       'pending_configuration': [],
@@ -167,7 +168,11 @@ Map<String, dynamic> reportJson(
           ? []
           : [
               dayJson(),
-              dayJson(date: '2026-10-02', status: 'NO_DATA', empty: true)
+              dayJson(
+                  date: '2026-10-02',
+                  status: 'ANOMALY',
+                  empty: true,
+                  absenceMinutes: 600)
             ],
       'calendar': empty
           ? []
@@ -182,7 +187,7 @@ Map<String, dynamic> reportJson(
               },
               {
                 'date': '2026-10-02',
-                'status': 'NO_DATA',
+                'status': 'ANOMALY',
                 'total_records': 0,
                 'first_mark': null,
                 'last_mark': null,

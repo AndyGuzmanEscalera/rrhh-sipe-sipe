@@ -36,8 +36,6 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
   AttendanceReport? _report;
   String? _error;
   bool _loading = false;
-  // Solo visual: los días sin marcación se ocultan, los datos no cambian.
-  bool _showEmptyDays = false;
   WorkShift? _assignedShift;
   List<WorkShift> _shifts = const [];
   bool _loadingShifts = true;
@@ -186,12 +184,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
         hasPermission(session, Permissions.employeesManage);
     final canAssignShifts =
         hasPermission(session, Permissions.attendanceManage);
-    final allDays = report?.days ?? const <ServerAttendanceDay>[];
-    final visibleDays = _showEmptyDays
-        ? allDays
-        : allDays
-            .where((day) => day.records.isNotEmpty)
-            .toList(growable: false);
+    final detailDays = report?.days ?? const <ServerAttendanceDay>[];
     final dateFormat = DateFormat('dd/MM/yyyy');
     const actionSize = Size(122, 36);
     const actionText = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
@@ -289,7 +282,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
                   ),
               ]),
             ],
-            if (report != null) _ScheduledHours(days: allDays),
+            if (report != null) _ScheduledHours(days: detailDays),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
@@ -351,7 +344,7 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
           _InstitutionalPeriodCard(
             rows: institutionalPeriodRows(
               schedules: _institutionalSchedules,
-              days: allDays,
+              days: detailDays,
             ),
           ),
           const SizedBox(height: 12),
@@ -359,19 +352,17 @@ class _EmployeeAttendanceReportState extends State<EmployeeAttendanceReport> {
             title: 'Detalle diario',
             icon: Icons.table_chart_outlined,
             children: [
-              if (!allDays.any((day) => day.records.isNotEmpty))
+              if (detailDays.isEmpty)
                 const AttendanceNotice(
-                    'No existen marcaciones biométricas para este funcionario en el período seleccionado.'),
+                    'No hay jornadas evaluables en el período seleccionado.'),
               if (report.pending.isNotEmpty) AttendancePending(report.pending),
-              _EmptyDaysToggle(
-                showEmptyDays: _showEmptyDays,
-                visibleDays: visibleDays.length,
-                totalDays: allDays.length,
-                onChanged: (value) => setState(() => _showEmptyDays = value),
-              ),
+              if (detailDays.isNotEmpty)
+                _DetailDaysEvaluatedLabel(
+                  evaluated: report.summary?.evaluated ?? detailDays.length,
+                ),
               const SizedBox(height: 8),
               _DailyReportTable(
-                days: visibleDays,
+                days: detailDays,
                 singleShift: report.singleShift,
                 employeeId: widget.employeeId,
                 shiftId: _assignedShift?.id ?? shift?.id ?? '',
@@ -722,51 +713,26 @@ class _ReportSummary extends StatelessWidget {
   }
 }
 
-/// Control para mostrar u ocultar los días sin marcación RAW.
-///
-/// Es únicamente visual: no altera los datos, la evaluación ni los totales.
-class _EmptyDaysToggle extends StatelessWidget {
-  const _EmptyDaysToggle({
-    required this.showEmptyDays,
-    required this.visibleDays,
-    required this.totalDays,
-    required this.onChanged,
-  });
+class _DetailDaysEvaluatedLabel extends StatelessWidget {
+  const _DetailDaysEvaluatedLabel({required this.evaluated});
 
-  final bool showEmptyDays;
-  final int visibleDays;
-  final int totalDays;
-  final ValueChanged<bool> onChanged;
+  final int evaluated;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 24,
-          height: 24,
-          child: Checkbox(
-            value: showEmptyDays,
-            onChanged: (value) => onChanged(value ?? false),
-          ),
+    final label = evaluated == 1
+        ? '1 jornada evaluada en el período'
+        : '$evaluated jornadas evaluadas en el período';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        label,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(width: 8),
-        // Flexible: el rótulo se ajusta al ancho disponible en pantallas compactas.
-        Flexible(
-          child: Text('Mostrar días sin marcación',
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            '$visibleDays de $totalDays días',
-            style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -51,15 +51,7 @@ Future<List<int>> buildAttendancePdf(
   final asset = await rootBundle.load('assets/branding/sipe_sipe_crest.png');
   final crest = pw.MemoryImage(
       asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes));
-  final days = report.days.where((day) {
-    final excluded = day.excludedRecordIds.toSet();
-    final hasActiveMarks =
-        day.records.any((mark) => !excluded.contains(mark.recordId));
-    final hasExitAuthorization =
-        day.exitAuthorizations.any((auth) => auth.isActive) ||
-            (day.justificationObservation?.trim().isNotEmpty ?? false);
-    return hasActiveMarks || hasExitAuthorization;
-  }).toList()
+  final days = report.days.toList()
     ..sort((a, b) => a.date.compareTo(b.date));
   final singleShift = report.singleShift;
   final institutionalRows = institutionalPeriodRows(

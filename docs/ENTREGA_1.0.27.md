@@ -19,6 +19,7 @@
 - Recálculo de `late_seconds` con **ancla** al fin de autorización + tolerancias (`exit_authorization_eval.py`); no suma atrasos contra 08:00 ni 188+30 (218).
 - `ATTENDANCE_ORDERED_MARKS=true` por defecto en API (contingencia: `false`).
 - SERVITHOR: `docs/SERVITHOR_RELEASE_1.0.27.md` (repo API).
+- Justificativo biométrico jornada completa: `docs/P0_JUSTIFICATIVO_JORNADA_COMPLETA.md` (ausencia 480→0, Todo Santos).
 
 ## Pruebas
 
@@ -35,8 +36,8 @@ flutter test
 | Componente | SHA |
 |------------|-----|
 | Frontend `main` | `0ddec5b` (1.0.27+1, sin cambio binario P0) |
-| API `develop` | `9b43a0203807fc41a5d8c2d65e49799d2464bcbb` |
-| Deploy `main` | `d5258b6982e41ebec2e20cf46aabb653dc9c17ca` (`qa-9b43a0203807`) |
+| API `develop` | `5a9a6fefc2d4edf7c27b04cd019d502cb36005d5` |
+| Deploy `main` | `e85a6af…` → `qa-5a9a6fefc2d4` |
 
 ## Publicación
 

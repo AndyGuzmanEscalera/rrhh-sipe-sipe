@@ -24,9 +24,9 @@ Tras desplegar la API 1.0.27, ejecutar en PostgreSQL si los turnos existentes no
 
 | Componente | SHA |
 |------------|-----|
-| Frontend `main` | `bfffba54cc9e5bd687a668b992c5680879ae8d14` |
-| API `develop` | `ce75c3595a29c0b668251e821c87c85241358442` |
-| Deploy `main` | `e4da761dbecafeff5a5312b31ce92b9113d1d7c1` (`qa-ce75c3595a29`) |
+| Frontend `main` | `bcc5f60` (docs); binario **1.0.27+1** `bfffba5` |
+| API `develop` | `05a074c8577dccb944aad46efae51621bc1c0992` |
+| Deploy `main` | `ace7909…` (`qa-05a074c8577d`) |
 
 ## Publicación
 

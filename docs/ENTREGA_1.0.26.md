@@ -17,4 +17,15 @@ cd c:\Andy\proyectos\rrhh_sipe_sipe
 node tool/build_web.mjs
 ```
 
-Desplegar frontend estático y actualizar imagen API según SHA documentados en el commit de entrega (sin despliegue automático a producción).
+## SHA
+
+| Componente | Rama | SHA |
+|------------|------|-----|
+| RRHH web | `main` | `a238a1aadbab71478342d14714590f277f22018a` |
+| API | `develop` | `3ac6b692bfc7dedc97ef30454fe4d2c8739eed01` |
+
+## Actualización (sin despliegue automático a producción)
+
+**Frontend (SERVITHOR u otro host estático):** publicar `build/web` generado tras el SHA anterior.
+
+**API (repo deploy):** en el clon de `rrhh_sipe_sipe_api_deploy`, actualizar `release.json` / imagen con SOURCE SHA `3ac6b69…`, luego el flujo habitual (`preflight.sh`, `validate_release.sh`, `deploy.sh`, `healthcheck.sh`) cuando corresponda en QA.

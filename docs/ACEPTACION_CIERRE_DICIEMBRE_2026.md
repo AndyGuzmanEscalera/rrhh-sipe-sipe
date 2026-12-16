@@ -114,9 +114,9 @@ Leyenda: **APROBADO** | **PENDIENTE** (requiere UAT en QA/SERVITHOR) | **BLOQUEA
 
 | Artefacto | Rama | SHA |
 |-----------|------|-----|
-| Frontend | `main` | `5938ba46…` (docs aceptación; feature 1.0.26 `a238a1a`) |
+| Frontend | `main` | `9ad8660987e48228cac6d8fb15c9937baf58f9f2` (app 1.0.26+1 `a238a1a`) |
 | API | `develop` | `570f811f59f664eda1f0db1d8233daed21287d4a` |
-| Deploy | `main` | `qa-570f811f59f6` → `570f811f59f664eda1f0db1d8233daed21287d4a` |
+| Deploy | `main` | `da52d4813791518ef210aaf55d8c4a2dddcba085` (`qa-570f811f59f6`) |
 
 ### Cloudflare Pages (frontend)
 

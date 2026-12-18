@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'biometric_timestamp.dart';
 import '../entities/biometric_record.dart';
 import '../entities/biometric_parse_result.dart';
 
@@ -31,10 +32,11 @@ class BiometricParser {
       } else if (fields[0].trim().isEmpty) {
         reason = 'Identificador vacío.';
       } else {
-        timestamp = _timestamp(fields[1].trim());
+        timestamp = BiometricTimestamp.parse(fields[1]);
         if (timestamp == null) {
           reason =
-              'Fecha inválida. Use yyyy-MM-dd HH:mm o yyyy-MM-dd HH:mm:ss.';
+              'Fecha inválida. Use yyyy-MM-dd HH:mm:ss, yyyy-MM-dd HH:mm, '
+              'yyyy-MM-ddTHH:mm:ss o yyyy/MM/dd HH:mm:ss.';
         }
       }
       if (reason != null) {
@@ -52,7 +54,7 @@ class BiometricParser {
           field6: fields[5],
           rawLine: line,
           lineNumber: total));
-      identifiers.add(fields[0]);
+      identifiers.add(fields[0].trim());
       if (min == null || value.isBefore(min)) min = value;
       if (max == null || value.isAfter(max)) max = value;
     }
@@ -64,34 +66,5 @@ class BiometricParser {
         uniqueIdentifiers: identifiers.length,
         minTimestamp: min,
         maxTimestamp: max);
-  }
-
-  static final _datePattern =
-      RegExp(r'^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$');
-
-  DateTime? _timestamp(String input) {
-    final match = _datePattern.firstMatch(input);
-    if (match == null) return null;
-    final parts = [
-      for (var i = 1; i <= 6; i++) int.parse(match.group(i) ?? '0')
-    ];
-    final year = parts[0], month = parts[1], day = parts[2];
-    final hour = parts[3], minute = parts[4], second = parts[5];
-    if (year < 1 ||
-        month < 1 ||
-        month > 12 ||
-        day < 1 ||
-        day > 31 ||
-        hour > 23 ||
-        minute > 59 ||
-        second > 59) return null;
-    // UTC se usa para validar el calendario, no para convertir la hora del archivo.
-    final calendar = DateTime.utc(year, month, day, hour, minute, second);
-    if (calendar.year != year ||
-        calendar.month != month ||
-        calendar.day != day) {
-      return null;
-    }
-    return calendar;
   }
 }

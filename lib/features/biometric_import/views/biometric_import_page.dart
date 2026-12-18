@@ -14,6 +14,7 @@ import 'package:rrhh_sipe_sipe/shared/widgets/app_surface.dart';
 import '../cubit/biometric_import_cubit.dart';
 import '../widgets/biometric_column_selector.dart';
 import '../widgets/biometric_errors_dialog.dart';
+import '../widgets/biometric_server_rejections_dialog.dart';
 import '../widgets/biometric_preview.dart';
 import '../widgets/biometric_raw_records.dart';
 import 'package:rrhh_sipe_sipe/core/datetime/institutional_clock.dart';
@@ -59,7 +60,20 @@ class _BiometricImportViewState extends State<BiometricImportView> {
 
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<BiometricImportCubit, BiometricImportState>(
+      BlocConsumer<BiometricImportCubit, BiometricImportState>(
+          listenWhen: (previous, current) =>
+              current.pendingServerRejections.isNotEmpty &&
+              previous.pendingServerRejections !=
+                  current.pendingServerRejections,
+          listener: (context, state) {
+            final rows = state.pendingServerRejections;
+            if (rows.isEmpty) return;
+            context.read<BiometricImportCubit>().clearPendingServerRejections();
+            showDialog<void>(
+              context: context,
+              builder: (_) => BiometricServerRejectionsDialog(rows: rows),
+            );
+          },
           builder: (context, state) {
         final cubit = context.read<BiometricImportCubit>();
         final busy = state.generalStatus == GeneralStatus.loading;

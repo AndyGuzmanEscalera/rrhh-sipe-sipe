@@ -104,6 +104,14 @@ void main() {
     expect(data.records.single.lineNumber, 6);
   });
 
+  test('Acepta T y barras como el backend', () async {
+    final data = await parser.parse(
+        'a\t2026-07-15T08:10:00\t1\t0\t1\t0\n'
+        'b\t2026/07/16 08:11\t1\t0\t1\t0\n');
+    expect(data.records.length, 2);
+    expect(data.errors, isEmpty);
+  });
+
   test('Fechas estrictas, bisiestos y segundos', () async {
     final dates = [
       '2024-02-29 23:59:59',

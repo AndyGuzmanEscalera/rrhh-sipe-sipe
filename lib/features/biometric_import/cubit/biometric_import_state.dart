@@ -21,7 +21,8 @@ class BiometricImportState extends Equatable implements StatusState {
       this.batchHasMore = false,
       this.batchLoading = false,
       this.page = 1,
-      this.message = ''});
+      this.message = '',
+      this.pendingServerRejections = const []});
   @override
   final GeneralStatus generalStatus;
   @override
@@ -45,6 +46,7 @@ class BiometricImportState extends Equatable implements StatusState {
   final bool batchLoading;
   final int page;
   final String message;
+  final List<BiometricRejectedRow> pendingServerRejections;
   static const pageSize = 20;
   static const rawPageSize = 50;
   int get totalPages =>
@@ -52,7 +54,7 @@ class BiometricImportState extends Equatable implements StatusState {
   bool get readyToImport =>
       generalStatus != GeneralStatus.loading &&
       result != null &&
-      result!.totalLines > result!.ignoredLines &&
+      result!.records.isNotEmpty &&
       deviceId.isNotEmpty &&
       !importing;
   List<BiometricRecord> get pageRecords {
@@ -86,7 +88,9 @@ class BiometricImportState extends Equatable implements StatusState {
           bool? batchHasMore,
           bool? batchLoading,
           int? page,
-          String? message}) =>
+          String? message,
+          List<BiometricRejectedRow>? pendingServerRejections,
+          bool clearPendingServerRejections = false}) =>
       BiometricImportState(
           generalStatus: generalStatus ?? this.generalStatus,
           filename: clearFile ? null : (filename ?? this.filename),
@@ -109,7 +113,10 @@ class BiometricImportState extends Equatable implements StatusState {
           batchHasMore: !clearBatch && (batchHasMore ?? this.batchHasMore),
           batchLoading: !clearBatch && (batchLoading ?? this.batchLoading),
           page: page ?? this.page,
-          message: message ?? this.message);
+          message: message ?? this.message,
+          pendingServerRejections: clearPendingServerRejections
+              ? const []
+              : (pendingServerRejections ?? this.pendingServerRejections));
   @override
   List<Object?> get props => [
         generalStatus,
@@ -132,5 +139,6 @@ class BiometricImportState extends Equatable implements StatusState {
         batchLoading,
         page,
         message,
+        pendingServerRejections,
       ];
 }

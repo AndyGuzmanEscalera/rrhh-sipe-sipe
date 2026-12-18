@@ -110,6 +110,9 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
     if (page >= 1 && page <= state.totalPages) emit(state.copyWith(page: page));
   }
 
+  void clearPendingServerRejections() =>
+      emit(state.copyWith(clearPendingServerRejections: true));
+
   void setMapping(BiometricColumnMapping mapping) =>
       emit(state.copyWith(mapping: mapping));
 
@@ -123,10 +126,13 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
       _error('Seleccione el dispositivo de origen de la importación.');
       return;
     }
+    final total = parsed.records.length;
     emit(state.copyWith(
         importing: true,
         generalStatus: GeneralStatus.initial,
-        message: 'Importando marcaciones…'));
+        message: total > BiometricImportRepository.importChunkSize
+            ? 'Importando $total marcaciones en lotes…'
+            : 'Importando marcaciones…'));
     final result = await _repository.importRecords(
       deviceId: state.deviceId,
       records: parsed.records,
@@ -138,21 +144,25 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
     if (isClosed) return;
     await result.when(
       ok: (summary) async {
+        final rejected = summary.rejectedRows;
         emit(state.copyWith(
             importing: false,
             clearFile: true,
             clearResult: true,
-            generalStatus: summary.status == 'failed'
+            pendingServerRejections: rejected,
+            generalStatus: summary.status == 'failed' && summary.newRecords == 0
                 ? GeneralStatus.error
                 : GeneralStatus.success,
-            message: summary.status == 'failed'
+            message: summary.status == 'failed' && summary.newRecords == 0
                 ? '${summary.errorMessage ?? 'Importación fallida.'} Errores: ${summary.errorRecords}.'
                 : _completedMessage(
                     'Importación',
                     summary.receivedRecords,
                     summary.newRecords,
                     summary.duplicateRecords,
-                    summary.errorRecords)));
+                    summary.errorRecords,
+                    batches: summary.batchCount,
+                    serverRejections: rejected.length)));
         await refreshHistory();
       },
       err: (failure) async {
@@ -163,14 +173,20 @@ class BiometricImportCubit extends Cubit<BiometricImportState> {
     );
   }
 
-  String _completedMessage(
-      String operation, int received, int added, int duplicates, int errors) {
+  String _completedMessage(String operation, int received, int added,
+      int duplicates, int errors,
+      {int batches = 1, int serverRejections = 0}) {
     if (added == 0 && duplicates > 0 && errors == 0) {
       return '$operation completada. No se encontraron nuevas marcaciones. '
           '$duplicates registros ya existían.';
     }
-    return '$operation completada. Registros recibidos: $received. '
-        'Nuevos: $added. Duplicados: $duplicates. Errores: $errors.';
+    final batchesNote =
+        batches > 1 ? ' Lotes enviados: $batches.' : '';
+    final serverNote = serverRejections > 0
+        ? ' Rechazados en servidor: $serverRejections.'
+        : '';
+    return '$operation completada. Total: $received. Nuevos: $added. '
+        'Duplicados omitidos: $duplicates. Inválidos: $errors.$batchesNote$serverNote';
   }
 
   // --- Sincronización con el dispositivo ------------------------------------

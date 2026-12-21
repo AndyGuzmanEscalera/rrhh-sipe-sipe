@@ -158,6 +158,34 @@ class AttendanceRepository {
       });
 
   // ------------------------------------------------------------------
+  // Roles de turno temporales
+  // ------------------------------------------------------------------
+
+  Future<Result<List<Map<String, dynamic>>, Failure>> shiftRoles({
+    String? status,
+    String? dateFrom,
+    String? dateTo,
+  }) =>
+      _read('shiftRoles', () async => List.unmodifiable(
+          await _api.shiftRoles(status: status, dateFrom: dateFrom, dateTo: dateTo)));
+
+  Future<Result<Map<String, dynamic>, Failure>> shiftRoleDetail(String id) =>
+      _read('shiftRoleDetail', () async => await _api.shiftRoleDetail(id));
+
+  Future<Result<Map<String, dynamic>, Failure>> saveShiftRole(
+          Map<String, Object?> payload) =>
+      _read('saveShiftRole', () async => await _api.saveShiftRole(payload));
+
+  Future<Result<Map<String, dynamic>, Failure>> publishShiftRole(String id) =>
+      _read('publishShiftRole', () async => await _api.publishShiftRole(id));
+
+  Future<Result<Map<String, dynamic>, Failure>> cancelShiftRole(String id) =>
+      _read('cancelShiftRole', () async => await _api.cancelShiftRole(id));
+
+  Future<Result<Map<String, dynamic>, Failure>> duplicateShiftRole(String id) =>
+      _read('duplicateShiftRole', () async => await _api.duplicateShiftRole(id));
+
+  // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
   // ------------------------------------------------------------------
 

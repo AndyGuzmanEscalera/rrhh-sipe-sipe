@@ -11,6 +11,7 @@ enum MenuEnum {
   settings,
   institutionalCalendar,
   shifts,
+  shiftRoles,
   exitSlips,
   markJustifications,
   bulkExport,

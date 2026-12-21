@@ -160,6 +160,46 @@ class AttendanceApi {
   // Calendario institucional (jornadas especiales por fecha)
   // ------------------------------------------------------------------
 
+  Future<List<Map<String, dynamic>>> shiftRoles({
+    String? status,
+    String? dateFrom,
+    String? dateTo,
+    String? organizationalUnitId,
+  }) =>
+      _api.getList(Endpoints.shiftRoles,
+          queryParameters: {
+            if (status != null) 'status': status,
+            if (dateFrom != null) 'date_from': dateFrom,
+            if (dateTo != null) 'date_to': dateTo,
+            if (organizationalUnitId != null)
+              'organizational_unit_id': organizationalUnitId,
+          },
+          operation: 'shiftRoles.list');
+
+  Future<Map<String, dynamic>> shiftRoleDetail(String id) =>
+      _api.get(Endpoints.shiftRole(id), operation: 'shiftRoles.detail');
+
+  Future<Map<String, dynamic>> saveShiftRole(Map<String, Object?> payload) =>
+      _api.post(Endpoints.shiftRoles,
+          data: payload, operation: 'shiftRoles.create');
+
+  Future<Map<String, dynamic>> updateShiftRole(
+          String id, Map<String, Object?> payload) =>
+      _api.put(Endpoints.shiftRole(id),
+          data: payload, operation: 'shiftRoles.update');
+
+  Future<Map<String, dynamic>> publishShiftRole(String id) =>
+      _api.post('${Endpoints.shiftRole(id)}/publish',
+          operation: 'shiftRoles.publish');
+
+  Future<Map<String, dynamic>> cancelShiftRole(String id) =>
+      _api.post('${Endpoints.shiftRole(id)}/cancel',
+          operation: 'shiftRoles.cancel');
+
+  Future<Map<String, dynamic>> duplicateShiftRole(String id) =>
+      _api.post('${Endpoints.shiftRole(id)}/duplicate',
+          operation: 'shiftRoles.duplicate');
+
   Future<List<Map<String, dynamic>>> specialSchedules({
     String? from,
     String? to,

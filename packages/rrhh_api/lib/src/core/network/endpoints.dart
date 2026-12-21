@@ -16,6 +16,9 @@ class Endpoints {
       '/rrhh/attendance/employees/${Uri.encodeComponent(id)}/report';
   // Calendario institucional: jornadas especiales por fecha.
   static const attendanceSpecialSchedules = '/rrhh/attendance/special-schedules';
+  static const shiftRoles = '/rrhh/shift-roles';
+  static String shiftRole(String id) =>
+      '$shiftRoles/${Uri.encodeComponent(id)}';
   static String attendanceSpecialSchedule(String id) =>
       '$attendanceSpecialSchedules/${Uri.encodeComponent(id)}';
   static String attendanceSpecialScheduleState(String id) =>

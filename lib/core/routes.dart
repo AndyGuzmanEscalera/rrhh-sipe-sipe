@@ -10,6 +10,7 @@ class Routes {
   static const reports = '/reportes';
   static const settings = '/configuracion';
   static const shifts = '/turnos';
+  static const shiftRoles = '/roles-turno';
   static const institutionalCalendar = '/calendario-institucional';
   static const exitSlips = '/hojas-salida';
   static const markJustifications = '/justificativos';
@@ -28,6 +29,7 @@ class Routes {
     reports,
     settings,
     shifts,
+    shiftRoles,
     institutionalCalendar,
     exitSlips,
     markJustifications,

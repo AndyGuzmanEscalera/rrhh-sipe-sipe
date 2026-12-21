@@ -8,7 +8,8 @@ import '../../shared/employees/employee_search_normalize.dart';
 import '../../shared/widgets/searchable_list_toolbar.dart';
 import 'shift_role_editor_state.dart';
 import 'shift_role_pdf.dart';
-import 'shift_role_weekdays.dart';
+import 'shift_role_planning_grid.dart';
+import 'shift_role_slot_dialog.dart';
 
 class ShiftRoleEditorPage extends StatefulWidget {
   const ShiftRoleEditorPage({super.key, this.campaignId});
@@ -21,8 +22,10 @@ class ShiftRoleEditorPage extends StatefulWidget {
 
 class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   final _repository = sl<AttendanceRepository>();
+  final _unitsRepository = sl<OrganizationalUnitsAdminRepository>();
   ShiftRoleEditorDraft? _draft;
   List<WorkShift> _workShifts = const [];
+  List<OrganizationalUnitAdmin> _units = const [];
   Map<String, EmployeeAdmin> _employees = {};
   bool _loading = true;
   bool _busy = false;
@@ -60,6 +63,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     });
     final shiftsResult = await _repository.workShifts();
     final employeesResult = await loadActiveEmployeeDirectory(_repository);
+    final units = await _loadOrganizationalUnits();
     if (!mounted) return;
     final shifts = shiftsResult.when(ok: (v) => v, err: (_) => <WorkShift>[]);
     final employees = employeesResult.when(ok: (v) => v, err: (_) => <EmployeeAdmin>[]);
@@ -91,12 +95,29 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     _descriptionController = TextEditingController(text: draft?.description ?? '');
     setState(() {
       _workShifts = shifts;
+      _units = units;
       _employees = {for (final e in employees) e.id: e};
       _draft = draft;
       _campaignId = draft?.campaignId;
       _weekAnchor = draft?.validFrom ?? DateTime.now();
       _loading = false;
     });
+  }
+
+  Future<List<OrganizationalUnitAdmin>> _loadOrganizationalUnits() async {
+    final collected = <OrganizationalUnitAdmin>[];
+    var page = 1;
+    while (true) {
+      final result = await _unitsRepository.list(page: page, pageSize: 100, isActive: true);
+      final failure = result.failureOrNull();
+      if (failure != null) break;
+      final data = result.valueOrNull()!;
+      collected.addAll(data.items);
+      if (page >= data.totalPages || data.items.isEmpty) break;
+      page++;
+    }
+    collected.sort((a, b) => a.name.compareTo(b.name));
+    return collected;
   }
 
   void _markDirty() {
@@ -249,6 +270,34 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     return [msg, if (empName != null) empName, if (date != null) date].join(' · ');
   }
 
+  Future<void> _cancelRole() async {
+    final id = _persistedId;
+    if (id == null || _draft?.status != 'published') return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Anular rol'),
+        content: const Text('El rol dejará de aplicarse en asistencia. ¿Continuar?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Anular')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    final result = await _repository.cancelShiftRole(id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    result.when(
+      ok: (data) {
+        setState(() => _draft = ShiftRoleEditorDraft.fromDetail(data));
+        _snack('Rol anulado.');
+      },
+      err: (failure) => _snack(failure.message, danger: true),
+    );
+  }
+
   Future<void> _publish() async {
     final id = _persistedId;
     if (id == null) return;
@@ -323,6 +372,9 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                 .toList()
               ..sort();
             final filtered = _employees.values.where((employee) {
+              if (draft.organizationalUnitId != null && employee.unitId != draft.organizationalUnitId) {
+                return false;
+              }
               if (unitFilter != null && employee.unitName != unitFilter) return false;
               return matchesEmployeeDirectorySearch(query, employee);
             }).toList();
@@ -415,7 +467,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                   onPressed: targetSlot == null || selected.isEmpty
                       ? null
                       : () {
-                          draft.addEmployeesToSlot(selected, targetSlot!);
+                          draft.assignEmployeesToSlot(selected, targetSlot!);
                           setState(() => _dirty = true);
                           Navigator.pop(context);
                         },
@@ -545,6 +597,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
               onPressed: _exportPdf,
               icon: const Icon(Icons.picture_as_pdf_outlined),
             ),
+            if (draft.status == 'published')
+              TextButton(onPressed: _busy ? null : _cancelRole, child: const Text('Anular')),
             if (!_readOnly) ...[
               TextButton(onPressed: _busy ? null : _preview, child: const Text('Vista previa')),
               TextButton(onPressed: _busy ? null : _save, child: const Text('Guardar')),
@@ -599,6 +653,26 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                     _markDirty();
                   }),
                   Chip(label: Text(draft.status)),
+                  SizedBox(
+                    width: 260,
+                    child: DropdownButtonFormField<String?>(
+                      value: draft.organizationalUnitId,
+                      decoration: const InputDecoration(labelText: 'Unidad organizacional'),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Todas / sin filtro')),
+                        for (final unit in _units)
+                          DropdownMenuItem(value: unit.id, child: Text(unit.name)),
+                      ],
+                      onChanged: _readOnly
+                          ? null
+                          : (value) {
+                              setState(() {
+                                draft.organizationalUnitId = value;
+                                _markDirty();
+                              });
+                            },
+                    ),
+                  ),
                   if (!_readOnly)
                     OutlinedButton.icon(
                       onPressed: _openBulkAssign,
@@ -637,11 +711,19 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                     spacing: 6,
                     children: [
                       for (final slot in draft.slots)
-                        Chip(
+                        ActionChip(
                           avatar: CircleAvatar(backgroundColor: _slotColor(slot.clientKey)),
                           label: Text(
                             '${slot.label} · ${_shiftsById[slot.workShiftId]?.blocks.map((b) => b.hours).join(', ') ?? ''}',
                           ),
+                          onPressed: _readOnly
+                              ? null
+                              : () => showShiftRoleSlotDialog(
+                                    context: context,
+                                    slot: slot,
+                                    workShifts: _workShifts,
+                                    onChanged: () => setState(() => _dirty = true),
+                                  ),
                         ),
                       const Chip(label: Text('D = descanso')),
                       const Chip(label: Text('— = sin planificación')),
@@ -650,6 +732,27 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                 ],
               ),
             ),
+            if (!_readOnly && _selectedEmployees.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('${_selectedEmployees.length} funcionarios seleccionados'),
+                    for (final slot in draft.slots)
+                      ActionChip(
+                        label: Text('Mover a ${slot.label}'),
+                        onPressed: () {
+                          setState(() {
+                            draft.moveMembersToSlot(_selectedEmployees, slot.clientKey);
+                            _dirty = true;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ),
             if (!_readOnly && _selectedEmployees.isNotEmpty && _selectedDays.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -690,71 +793,37 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: draft.members.isEmpty
-                    ? const Center(child: Text('Agregue funcionarios con «Asignar funcionarios».'))
-                    : Scrollbar(
-                        controller: _hScroll,
-                        thumbVisibility: true,
-                        child: SingleChildScrollView(
-                          controller: _hScroll,
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            headingRowHeight: 36,
-                            dataRowMinHeight: 40,
-                            columns: [
-                              const DataColumn(label: Text('Funcionario')),
-                              ...days.map(
-                                (day) => DataColumn(
-                                  label: InkWell(
-                                    onTap: _readOnly
-                                        ? null
-                                        : () => setState(() {
-                                              final key = day.toIso8601String().split('T').first;
-                                              if (_selectedDays.contains(key)) {
-                                                _selectedDays.remove(key);
-                                              } else {
-                                                _selectedDays.add(key);
-                                              }
-                                            }),
-                                    child: Text(
-                                      '${shiftRoleWeekdayShort[day.weekday - 1]}\n${day.day}',
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            rows: [
-                              for (final member in draft.members)
-                                DataRow(
-                                  selected: _selectedEmployees.contains(member.employeeId),
-                                  onSelectChanged: _readOnly
-                                      ? null
-                                      : (selected) => setState(() {
-                                            if (selected == true) {
-                                              _selectedEmployees.add(member.employeeId);
-                                            } else {
-                                              _selectedEmployees.remove(member.employeeId);
-                                            }
-                                          }),
-                                  cells: [
-                                    DataCell(Text(
-                                      _employees[member.employeeId]?.fullName ?? member.employeeId,
-                                    )),
-                                    ...days.map(
-                                      (day) => DataCell(
-                                        InkWell(
-                                          onTap: () => _editCell(member, day),
-                                          child: _cellChip(member, day),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                            ],
+                child: days.isEmpty
+                    ? const Center(child: Text('Ajuste las fechas del rol para ver la planificación.'))
+                    : draft.members.isEmpty
+                        ? const Center(
+                            child: Text('Agregue funcionarios con «Asignar funcionarios».'))
+                        : ShiftRolePlanningGrid(
+                            members: draft.members,
+                            days: days,
+                            employeesById: _employees,
+                            readOnly: _readOnly,
+                            selectedEmployees: _selectedEmployees,
+                            selectedDays: _selectedDays,
+                            horizontalController: _hScroll,
+                            buildCell: _cellChip,
+                            onToggleEmployee: (id, selected) => setState(() {
+                              if (selected) {
+                                _selectedEmployees.add(id);
+                              } else {
+                                _selectedEmployees.remove(id);
+                              }
+                            }),
+                            onToggleDay: (day) => setState(() {
+                              final key = day.toIso8601String().split('T').first;
+                              if (_selectedDays.contains(key)) {
+                                _selectedDays.remove(key);
+                              } else {
+                                _selectedDays.add(key);
+                              }
+                            }),
+                            onCellTap: _editCell,
                           ),
-                        ),
-                      ),
               ),
             ),
             if (!_readOnly)

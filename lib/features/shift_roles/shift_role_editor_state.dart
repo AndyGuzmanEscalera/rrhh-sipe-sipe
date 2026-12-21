@@ -156,8 +156,17 @@ class ShiftRoleEditorDraft {
   }
 
   void addEmployeesToSlot(Iterable<String> employeeIds, String slotKey) {
+    assignEmployeesToSlot(employeeIds, slotKey);
+  }
+
+  void assignEmployeesToSlot(Iterable<String> employeeIds, String slotKey) {
     for (final id in employeeIds) {
-      if (memberForEmployee(id) != null) continue;
+      final existing = memberForEmployee(id);
+      if (existing != null) {
+        existing.slotKey = slotKey;
+        existing.exceptions.clear();
+        continue;
+      }
       members.add(ShiftRoleEditorMember(
         employeeId: id,
         slotKey: slotKey,

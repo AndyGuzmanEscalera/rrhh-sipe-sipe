@@ -196,9 +196,20 @@ class AttendanceApi {
       _api.post('${Endpoints.shiftRole(id)}/cancel',
           operation: 'shiftRoles.cancel');
 
-  Future<Map<String, dynamic>> duplicateShiftRole(String id) =>
+  Future<Map<String, dynamic>> duplicateShiftRole(
+    String id, {
+    Map<String, Object?>? options,
+  }) =>
       _api.post('${Endpoints.shiftRole(id)}/duplicate',
-          operation: 'shiftRoles.duplicate');
+          data: options, operation: 'shiftRoles.duplicate');
+
+  Future<Map<String, dynamic>> validateShiftRole(String id) =>
+      _api.post('${Endpoints.shiftRole(id)}/validate',
+          operation: 'shiftRoles.validate');
+
+  Future<Map<String, dynamic>> previewShiftRole(String id) =>
+      _api.get('${Endpoints.shiftRole(id)}/preview',
+          operation: 'shiftRoles.preview');
 
   Future<List<Map<String, dynamic>>> specialSchedules({
     String? from,

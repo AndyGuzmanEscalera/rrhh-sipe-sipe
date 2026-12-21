@@ -182,8 +182,25 @@ class AttendanceRepository {
   Future<Result<Map<String, dynamic>, Failure>> cancelShiftRole(String id) =>
       _read('cancelShiftRole', () async => await _api.cancelShiftRole(id));
 
-  Future<Result<Map<String, dynamic>, Failure>> duplicateShiftRole(String id) =>
-      _read('duplicateShiftRole', () async => await _api.duplicateShiftRole(id));
+  Future<Result<Map<String, dynamic>, Failure>> duplicateShiftRole(
+    String id, {
+    Map<String, Object?>? options,
+  }) =>
+      _read('duplicateShiftRole',
+          () async => await _api.duplicateShiftRole(id, options: options));
+
+  Future<Result<Map<String, dynamic>, Failure>> validateShiftRole(String id) =>
+      _read('validateShiftRole', () async => await _api.validateShiftRole(id));
+
+  Future<Result<Map<String, dynamic>, Failure>> previewShiftRole(String id) =>
+      _read('previewShiftRole', () async => await _api.previewShiftRole(id));
+
+  Future<Result<Map<String, dynamic>, Failure>> updateShiftRole(
+    String id,
+    Map<String, Object?> payload,
+  ) =>
+      _read('updateShiftRole',
+          () async => await _api.updateShiftRole(id, payload));
 
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)

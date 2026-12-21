@@ -4,6 +4,7 @@ import 'package:rrhh_sipe_sipe/core/auth/permission_guard.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
+import 'package:rrhh_sipe_sipe/features/shift_roles/shift_role_editor_page.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/app_surface.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/empty_state.dart';
@@ -65,6 +66,16 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
           matchesListSearch(_query, [row['name'], row['status'], row['valid_from']]))
       .toList();
 
+  Future<void> _openEditor({String? campaignId}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ShiftRoleEditorPage(campaignId: campaignId),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
@@ -84,7 +95,7 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
             const Spacer(),
             if (_canManage)
               FilledButton.icon(
-                onPressed: _busy ? null : () => _openEditor(context),
+                onPressed: _busy ? null : () => _openEditor(),
                 icon: const Icon(Icons.add),
                 label: const Text('Nuevo rol'),
               ),
@@ -133,63 +144,10 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
                 row: row,
                 canManage: _canManage,
                 onAction: () => _load(),
+                onOpen: () => _openEditor(campaignId: row['id'] as String),
                 repository: _repository,
               )),
       ],
-    );
-  }
-
-  Future<void> _openEditor(BuildContext context) async {
-    final shifts = (await _repository.workShifts()).when(
-      ok: (items) => items,
-      err: (_) => <WorkShift>[],
-    );
-    if (shifts.isEmpty || !context.mounted) return;
-    final name = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nuevo rol de turno'),
-        content: TextField(controller: name, decoration: const InputDecoration(labelText: 'Nombre')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, name.text.trim().isNotEmpty),
-            child: const Text('Guardar borrador'),
-          ),
-        ],
-      ),
-    );
-    if (saved != true || !context.mounted) return;
-    final today = DateTime.now();
-    final from = DateTime(today.year, today.month, today.day);
-    final to = from.add(const Duration(days: 13));
-    final payload = {
-      'name': name.text.trim(),
-      'valid_from': from.toIso8601String().split('T').first,
-      'valid_to': to.toIso8601String().split('T').first,
-      'slots': [
-        {
-          'work_shift_id': shifts.first.id,
-          'label': 'Turno 1',
-          'working_weekdays': 62,
-          'rest_weekdays': 65,
-          'members': [],
-        }
-      ],
-    };
-    final result = await _repository.saveShiftRole(payload);
-  if (!context.mounted) return;
-    result.when(
-      ok: (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Rol guardado como borrador')),
-        );
-        _load();
-      },
-      err: (failure) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failure.message), backgroundColor: UiColors.danger),
-      ),
     );
   }
 }
@@ -199,13 +157,62 @@ class _RoleCard extends StatelessWidget {
     required this.row,
     required this.canManage,
     required this.onAction,
+    required this.onOpen,
     required this.repository,
   });
 
   final Map<String, dynamic> row;
   final bool canManage;
   final VoidCallback onAction;
+  final VoidCallback onOpen;
   final AttendanceRepository repository;
+
+  Future<void> _duplicateWithDates(BuildContext context) async {
+    final fromCtl = TextEditingController(
+      text: (row['valid_from'] as String?) ?? '',
+    );
+    final toCtl = TextEditingController(text: (row['valid_to'] as String?) ?? '');
+    final nameCtl = TextEditingController(text: '${row['name']} (copia)');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Duplicar planificación'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtl, decoration: const InputDecoration(labelText: 'Nombre')),
+            TextField(controller: fromCtl, decoration: const InputDecoration(labelText: 'Vigencia desde')),
+            TextField(controller: toCtl, decoration: const InputDecoration(labelText: 'Vigencia hasta')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Duplicar')),
+        ],
+      ),
+    );
+    if (saved != true || !context.mounted) return;
+    final result = await repository.duplicateShiftRole(
+      row['id'] as String,
+      options: {
+        'name': nameCtl.text.trim(),
+        'valid_from': fromCtl.text.trim(),
+        'valid_to': toCtl.text.trim(),
+      },
+    );
+    if (!context.mounted) return;
+    result.when(
+      ok: (_) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rol duplicado como borrador')),
+        );
+        onAction();
+      },
+      err: (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failure.message), backgroundColor: UiColors.danger),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,9 +229,12 @@ class _RoleCard extends StatelessWidget {
         trailing: canManage
             ? PopupMenuButton<String>(
                 onSelected: (action) async {
+                  if (action == 'duplicate') {
+                    await _duplicateWithDates(context);
+                    return;
+                  }
                   final result = switch (action) {
                     'publish' => await repository.publishShiftRole(id),
-                    'duplicate' => await repository.duplicateShiftRole(id),
                     'cancel' => await repository.cancelShiftRole(id),
                     _ => null,
                   };
@@ -239,36 +249,13 @@ class _RoleCard extends StatelessWidget {
                 itemBuilder: (context) => [
                   if (status == 'draft')
                     const PopupMenuItem(value: 'publish', child: Text('Publicar')),
-                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicar')),
+                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicar semana')),
                   if (status == 'published')
                     const PopupMenuItem(value: 'cancel', child: Text('Anular')),
                 ],
               )
             : null,
-        onTap: () async {
-          final detail = await repository.shiftRoleDetail(id);
-          if (!context.mounted) return;
-          detail.when(
-            ok: (data) => showDialog<void>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text(data['name'] as String? ?? 'Rol'),
-                content: SingleChildScrollView(
-                  child: Text(
-                    'Estado: ${data['status']}\n'
-                    'Turnos: ${(data['slots'] as List?)?.length ?? 0}',
-                  ),
-                ),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
-                ],
-              ),
-            ),
-            err: (failure) => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(failure.message)),
-            ),
-          );
-        },
+        onTap: onOpen,
       ),
     );
   }

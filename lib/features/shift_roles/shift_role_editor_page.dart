@@ -16,9 +16,15 @@ import 'shift_role_slot_dialog.dart';
 import 'shift_role_status_chip.dart';
 
 class ShiftRoleEditorPage extends StatefulWidget {
-  const ShiftRoleEditorPage({super.key, this.campaignId});
+  const ShiftRoleEditorPage({
+    super.key,
+    this.campaignId,
+    this.embeddedInDialog = false,
+  });
 
   final String? campaignId;
+  /// Si es true, el editor vive dentro de [showShiftRoleEditorDialog] (sin ruta aparte).
+  final bool embeddedInDialog;
 
   @override
   State<ShiftRoleEditorPage> createState() => _ShiftRoleEditorPageState();
@@ -43,6 +49,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   TextEditingController? _descriptionController;
   String? _campaignId;
   bool _observationsExpanded = false;
+  String? _catalogLoadError;
 
   bool get _readOnly => _draft?.status != 'draft';
   String? get _persistedId => _campaignId ?? widget.campaignId;
@@ -70,12 +77,20 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     final employeesResult = await loadActiveEmployeeDirectory(_repository);
     final units = await _loadOrganizationalUnits();
     if (!mounted) return;
-    final shifts = shiftsResult.when(ok: (v) => v, err: (_) => <WorkShift>[]);
+    String? catalogError;
+    final shifts = shiftsResult.when(
+      ok: (v) => v,
+      err: (failure) {
+        catalogError = failure.message;
+        return <WorkShift>[];
+      },
+    );
     final employees = employeesResult.when(ok: (v) => v, err: (_) => <EmployeeAdmin>[]);
     if (shifts.isEmpty) {
       setState(() {
         _loading = false;
-        _error =
+        _catalogLoadError = catalogError;
+        _error = catalogError ??
             'No hay horarios en el catálogo de RRHH. Configure horarios antes de crear un rol de turno.';
       });
       return;
@@ -102,8 +117,15 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
       _campaignId = draft?.campaignId;
       _weekAnchor = draft?.validFrom ?? DateTime.now();
       _loading = false;
+      _catalogLoadError = null;
     });
   }
+
+  Future<T?> _overlayDialog<T>(WidgetBuilder builder) => showDialog<T>(
+        context: context,
+        useRootNavigator: true,
+        builder: builder,
+      );
 
   Future<List<OrganizationalUnitAdmin>> _loadOrganizationalUnits() async {
     final collected = <OrganizationalUnitAdmin>[];
@@ -180,9 +202,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
       to != null ? _dayOnly(to) : null,
     );
     if (outside > 0 && mounted) {
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+      final proceed = await _overlayDialog<bool>(
+        (context) => AlertDialog(
           title: const Text('Ajustar periodo del rol'),
           content: Text(
             'Hay $outside asignación(es) fuera del nuevo periodo. '
@@ -257,7 +278,14 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   }
 
   Future<void> _openAddSchedules() async {
-    if (_readOnly || _draft == null) return;
+    if (_readOnly || _draft == null || _busy) return;
+    if (_workShifts.isEmpty) {
+      _snack(
+        _catalogLoadError ?? 'No se cargaron horarios. Use Reintentar en la parte superior.',
+        danger: true,
+      );
+      return;
+    }
     final draft = _draft!;
     final included = draft.slots.map((s) => s.workShiftId).toSet();
     final picked = await showShiftRoleAddScheduleDialog(
@@ -265,20 +293,20 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
       catalog: _workShifts,
       alreadyIncludedShiftIds: included,
     );
-    if (picked == null || picked.isEmpty || !mounted) return;
+    if (!mounted || picked == null || picked.isEmpty) return;
     setState(() {
       appendShiftsToDraft(draft, picked);
       _dirty = true;
     });
+    _snack(RrhhFormat.plural(picked.length, 'horario agregado', 'horarios agregados'));
   }
 
   Future<void> _confirmRemoveSlot(ShiftRoleEditorSlot slot) async {
     if (_readOnly || _draft == null) return;
     final draft = _draft!;
     final affected = draft.members.where((m) => m.slotKey == slot.clientKey).length;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final ok = await _overlayDialog<bool>(
+      (context) => AlertDialog(
         title: const Text('Retirar horario'),
         content: Text(
           affected > 0
@@ -342,9 +370,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
 
   Future<bool> _confirmDiscard() async {
     if (!_dirty) return true;
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final leave = await _overlayDialog<bool>(
+      (context) => AlertDialog(
         title: const Text('Cambios sin guardar'),
         content: const Text('¿Salir sin guardar?'),
         actions: [
@@ -356,37 +383,45 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     return leave == true;
   }
 
-  Future<void> _save() async {
+  Future<bool> _save({bool closeOnSuccess = true}) async {
+    if (_busy) return false;
     final draft = _draft!;
     if (draft.name.trim().isEmpty) {
       _snack('Indique el nombre del rol.', danger: true);
-      return;
+      return false;
     }
     setState(() => _busy = true);
     final payload = draft.toPayload();
     final result = _persistedId == null
         ? await _repository.saveShiftRole(payload)
         : await _repository.updateShiftRole(_persistedId!, payload);
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _busy = false);
+    var saved = false;
     result.when(
       ok: (data) {
+        saved = true;
         setState(() {
           _dirty = false;
           _campaignId = data['id'] as String?;
           _draft = ShiftRoleEditorDraft.fromDetail(data);
         });
-        _snack('Rol guardado.');
+        if (widget.embeddedInDialog && closeOnSuccess) {
+          Navigator.of(context).pop(true);
+        } else {
+          _snack('Rol guardado.');
+        }
       },
       err: (failure) => _snack(failure.message, danger: true),
     );
+    return saved;
   }
 
   Future<void> _reviewAndPublish() async {
     if (!_validateBeforeReview()) return;
     if (_dirty) {
-      await _save();
-      if (_dirty || !mounted) return;
+      final saved = await _save(closeOnSuccess: false);
+      if (!saved || !mounted) return;
     }
     final id = _persistedId;
     if (id == null) {
@@ -404,9 +439,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
         final warnings = (report['warnings'] as List? ?? const []);
         final errors = (report['errors'] as List? ?? const []);
         final valid = report['valid'] == true;
-        return showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
+        return _overlayDialog<void>(
+          (context) => AlertDialog(
             title: const Text('Resumen del rol'),
             content: SizedBox(
               width: 480,
@@ -483,9 +517,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   Future<void> _cancelRole() async {
     final id = _persistedId;
     if (id == null || _draft?.status != 'published') return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final ok = await _overlayDialog<bool>(
+      (context) => AlertDialog(
         title: const Text('Anular rol'),
         content: const Text('El rol dejará de aplicarse en asistencia. ¿Continuar?'),
         actions: [
@@ -513,9 +546,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     if (id == null) return;
     final draft = _draft!;
     final summary = draft.planningSummary();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final ok = await _overlayDialog<bool>(
+      (context) => AlertDialog(
         title: const Text('Confirmar publicación'),
         content: SizedBox(
           width: 420,
@@ -545,15 +577,26 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (_dirty) await _save();
+    if (_dirty) {
+      final saved = await _save(closeOnSuccess: false);
+      if (!saved || !mounted) return;
+    }
+    if (_busy) return;
     setState(() => _busy = true);
     final result = await _repository.publishShiftRole(id);
     if (!mounted) return;
     setState(() => _busy = false);
     result.when(
       ok: (data) {
-        setState(() => _draft = ShiftRoleEditorDraft.fromDetail(data));
-        _snack('Rol publicado.');
+        setState(() {
+          _dirty = false;
+          _draft = ShiftRoleEditorDraft.fromDetail(data);
+        });
+        if (widget.embeddedInDialog) {
+          Navigator.of(context).pop(true);
+        } else {
+          _snack('Rol publicado.');
+        }
       },
       err: (failure) => _snack(failure.message, danger: true),
     );
@@ -593,9 +636,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
       return;
     }
     String? targetSlot = draft.slots.first.clientKey;
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
+    await _overlayDialog<void>(
+      (context) {
         return StatefulBuilder(
           builder: (context, setLocal) {
             final units = _employees.values
@@ -979,8 +1021,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
           if (!_readOnly)
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                onPressed: _openAddSchedules,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _openAddSchedules,
                 icon: const Icon(Icons.add),
                 label: const Text('Agregar horario'),
               ),
@@ -1076,7 +1118,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
               if (!_readOnly) ...[
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: _openAddSchedules,
+                  onPressed: _busy ? null : _openAddSchedules,
                   icon: const Icon(Icons.add),
                   label: const Text('Agregar horario'),
                 ),
@@ -1189,198 +1231,228 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  String get _titleLabel {
+    final draft = _draft;
+    if (draft == null) return 'Rol de turno';
+    if (_readOnly) {
+      return draft.status == 'published' ? 'Consultar rol publicado' : 'Consultar rol';
     }
-    if (_error != null || _draft == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Rol de turno')),
-        body: Center(child: Text(_error ?? 'Sin datos')),
-      );
-    }
-    final draft = _draft!;
-    final days = _visibleDays;
-    return PopScope(
-      canPop: !_dirty,
-      onPopInvoked: (didPop) async {
-        if (didPop) return;
-        if (await _confirmDiscard() && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            _readOnly
-                ? (draft.status == 'published' ? 'Consultar rol publicado' : 'Consultar rol')
-                : (_persistedId == null ? 'Nuevo rol de turno' : 'Editar borrador'),
-          ),
-          actions: [
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              ),
-            if (_persistedId != null)
-              IconButton(
-                tooltip: 'Exportar PDF',
-                onPressed: _exportPdf,
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-              ),
-            if (draft.status == 'published')
-              TextButton(onPressed: _busy ? null : _cancelRole, child: const Text('Anular rol')),
-          ],
-        ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _persistedId == null ? 'Nuevo rol de turno' : 'Editar borrador';
+  }
+
+  Widget _buildHeaderBar() {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
           children: [
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 1080;
-                  final topSections = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 12),
-                      _buildSectionInfo(draft),
-                      _buildSectionSchedules(draft),
-                      if (!wide)
-                        _editorSection(
-                          title: '3 · Funcionarios y planificación',
-                          subtitle: draft.members.isEmpty
-                              ? null
-                              : RrhhFormat.plural(
-                                  draft.members.length,
-                                  'funcionario en la cuadrícula',
-                                  'funcionarios en la cuadrícula',
-                                ),
-                          child: Row(
-                            children: [
-                              if (!_readOnly && draft.slots.isNotEmpty)
-                                FilledButton.icon(
-                                  onPressed: _openBulkAssign,
-                                  icon: const Icon(Icons.group_add_outlined),
-                                  label: const Text('Agregar funcionarios'),
-                                ),
-                              if (!_readOnly && _selectedEmployees.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      draft.removeMembers(_selectedEmployees);
-                                      _selectedEmployees.clear();
-                                      _dirty = true;
-                                    });
-                                  },
-                                  child: const Text('Retirar seleccionados'),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-                  if (wide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 420,
-                          child: SingleChildScrollView(child: topSections),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _editorSection(
-                                title: '3 · Funcionarios y planificación',
-                                subtitle: draft.members.isEmpty
-                                    ? 'Seleccione los días en los que se aplicará el horario especial.'
-                                    : RrhhFormat.plural(
-                                        draft.members.length,
-                                        'funcionario',
-                                        'funcionarios',
-                                      ),
-                                child: Row(
-                                  children: [
-                                    if (!_readOnly && draft.slots.isNotEmpty)
-                                      FilledButton.icon(
-                                        onPressed: _openBulkAssign,
-                                        icon: const Icon(Icons.group_add_outlined),
-                                        label: const Text('Agregar funcionarios'),
-                                      ),
-                                    if (!_readOnly && _selectedEmployees.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      TextButton(
-                                        onPressed: () {
-                                          setState(() {
-                                            draft.removeMembers(_selectedEmployees);
-                                            _selectedEmployees.clear();
-                                            _dirty = true;
-                                          });
-                                        },
-                                        child: const Text('Retirar seleccionados'),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              Expanded(child: _buildPlanningContent(draft, days)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Flexible(child: SingleChildScrollView(child: topSections)),
-                      Expanded(child: _buildPlanningContent(draft, days)),
-                    ],
-                  );
-                },
-              ),
+              child: Text(_titleLabel, style: Theme.of(context).textTheme.titleMedium),
             ),
-            if (!_readOnly)
-              Material(
-                elevation: 6,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Row(
-                      children: [
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () async {
-                                  if (await _confirmDiscard() && context.mounted) {
-                                    Navigator.pop(context);
-                                  }
-                                },
-                          child: const Text('Cancelar'),
-                        ),
-                        const Spacer(),
-                        OutlinedButton(
-                          onPressed: _busy ? null : _save,
-                          child: const Text('Guardar borrador'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: _busy ? null : _reviewAndPublish,
-                          child: const Text('Revisar y publicar'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            if (_persistedId != null && _draft != null)
+              IconButton(
+                tooltip: 'Exportar PDF',
+                onPressed: _busy ? null : _exportPdf,
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+              ),
+            if (_draft?.status == 'published')
+              TextButton(onPressed: _busy ? null : _cancelRole, child: const Text('Anular rol')),
+            if (widget.embeddedInDialog)
+              IconButton(
+                tooltip: 'Cerrar',
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (!_dirty) {
+                          Navigator.of(context).pop(false);
+                          return;
+                        }
+                        if (await _confirmDiscard() && mounted) {
+                          Navigator.of(context).pop(false);
+                        }
+                      },
+                icon: const Icon(Icons.close),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildEmployeesToolbar(ShiftRoleEditorDraft draft) {
+    return _editorSection(
+      title: '3 · Funcionarios y planificación',
+      subtitle: draft.members.isEmpty
+          ? 'Agregue funcionarios y asigne horarios en la cuadrícula.'
+          : RrhhFormat.plural(draft.members.length, 'funcionario', 'funcionarios'),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (!_readOnly && draft.slots.isNotEmpty)
+            FilledButton.icon(
+              onPressed: _busy ? null : _openBulkAssign,
+              icon: const Icon(Icons.group_add_outlined),
+              label: const Text('Agregar funcionarios'),
+            ),
+          if (draft.members.isNotEmpty)
+            Text(
+              RrhhFormat.plural(draft.members.length, 'funcionario en el rol', 'funcionarios en el rol'),
+            ),
+          if (!_readOnly && _selectedEmployees.isNotEmpty)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      setState(() {
+                        draft.removeMembers(_selectedEmployees);
+                        _selectedEmployees.clear();
+                        _dirty = true;
+                      });
+                    },
+              child: const Text('Retirar seleccionados'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainColumn(ShiftRoleEditorDraft draft, List<DateTime> days) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 2,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                _buildSectionInfo(draft),
+                _buildSectionSchedules(draft),
+                _buildEmployeesToolbar(draft),
+              ],
+            ),
+          ),
+        ),
+        Expanded(flex: 3, child: _buildPlanningContent(draft, days)),
+      ],
+    );
+  }
+
+  Widget _buildFooterActions() {
+    return Material(
+      elevation: 4,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (!_dirty) {
+                          Navigator.of(context).pop(false);
+                          return;
+                        }
+                        if (await _confirmDiscard() && mounted) {
+                          Navigator.of(context).pop(false);
+                        }
+                      },
+                child: const Text('Cancelar'),
+              ),
+              const Spacer(),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _save(),
+                child: const Text('Guardar borrador'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : _reviewAndPublish,
+                child: const Text('Revisar y publicar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditorBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _draft == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _bootstrap,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final draft = _draft!;
+    final days = _visibleDays;
+    return _buildMainColumn(draft, days);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.embeddedInDialog) _buildHeaderBar(),
+        Expanded(child: _buildEditorBody()),
+        if (!_readOnly && _draft != null && !_loading) _buildFooterActions(),
+      ],
+    );
+
+    final wrapped = PopScope(
+      canPop: !_dirty,
+      onPopInvoked: (didPop) async {
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) {
+          Navigator.pop(context, false);
+        }
+      },
+      child: editor,
+    );
+
+    if (widget.embeddedInDialog) {
+      return wrapped;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_titleLabel),
+        actions: [
+          if (_persistedId != null && _draft != null)
+            IconButton(
+              tooltip: 'Exportar PDF',
+              onPressed: _exportPdf,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+            ),
+        ],
+      ),
+      body: wrapped,
     );
   }
 

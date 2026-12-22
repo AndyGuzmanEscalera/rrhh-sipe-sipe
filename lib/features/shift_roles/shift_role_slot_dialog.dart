@@ -12,6 +12,7 @@ Future<void> showShiftRoleSlotDialog({
 }) =>
     showDialog<void>(
       context: context,
+      useRootNavigator: true,
       builder: (context) => _ShiftRoleSlotDialog(
         slot: slot,
         workShifts: workShifts,

@@ -6,7 +6,7 @@ import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
 import 'package:rrhh_sipe_sipe/core/l10n/rrhh_format.dart';
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/app/cubit/app_session_cubit.dart';
-import 'package:rrhh_sipe_sipe/features/shift_roles/shift_role_editor_page.dart';
+import 'package:rrhh_sipe_sipe/features/shift_roles/shift_role_editor_dialog.dart';
 import 'package:rrhh_sipe_sipe/features/shift_roles/shift_role_status_chip.dart';
 import 'package:rrhh_sipe_sipe/injection/get_it.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/app_surface.dart';
@@ -75,13 +75,14 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
       .toList();
 
   Future<void> _openEditor({String? campaignId}) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => ShiftRoleEditorPage(campaignId: campaignId),
-      ),
-    );
-    if (mounted) await _load();
+    final saved = await showShiftRoleEditorDialog(context, campaignId: campaignId);
+    if (!mounted) return;
+    await _load();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El rol se guardó o publicó correctamente.')),
+      );
+    }
   }
 
   @override

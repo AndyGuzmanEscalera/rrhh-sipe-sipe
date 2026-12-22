@@ -110,13 +110,15 @@ class AttendanceApi {
           operation: 'shifts.assignments');
 
   Future<Map<String, dynamic>> changeShift(String employeeId, String? shiftId,
-          {String? effectiveFrom}) =>
+          {String? effectiveFrom, bool acknowledgeHistoricalVigence = false}) =>
       _api.requestWithoutBodyLogging('$_assignments/$employeeId',
           method: 'PUT',
           operation: 'shifts.assign',
           data: {
             'shift_id': shiftId,
-            if (effectiveFrom != null) 'effective_from': effectiveFrom
+            if (effectiveFrom != null) 'effective_from': effectiveFrom,
+            if (acknowledgeHistoricalVigence)
+              'acknowledge_historical_vigence': true,
           });
 
   Future<Map<String, dynamic>> employeesDirectory({
@@ -147,12 +149,15 @@ class AttendanceApi {
     required List<String> employeeIds,
     String? shiftId,
     String? effectiveFrom,
+    bool acknowledgeHistoricalVigence = false,
   }) =>
       _api.post('/rrhh/employee-shift-assignments/bulk',
           data: {
             'employee_ids': employeeIds,
             'shift_id': shiftId,
             if (effectiveFrom != null) 'effective_from': effectiveFrom,
+            if (acknowledgeHistoricalVigence)
+              'acknowledge_historical_vigence': true,
           },
           operation: 'shifts.assign.bulk');
 

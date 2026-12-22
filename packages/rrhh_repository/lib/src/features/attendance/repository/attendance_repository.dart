@@ -98,10 +98,11 @@ class AttendanceRepository {
 
   Future<Result<EmployeeShiftSnapshot?, Failure>> changeShift(
           String employeeId, String? shiftId,
-          {String? effectiveFrom}) =>
+          {String? effectiveFrom, bool acknowledgeHistoricalVigence = false}) =>
       _read('changeShift', () async {
         final body = await _api.changeShift(employeeId, shiftId,
-            effectiveFrom: effectiveFrom);
+            effectiveFrom: effectiveFrom,
+            acknowledgeHistoricalVigence: acknowledgeHistoricalVigence);
         final assignment = body['assignment'];
         if (assignment == null) return null;
         return EmployeeShiftSnapshot.fromJson(
@@ -147,12 +148,14 @@ class AttendanceRepository {
     required List<String> employeeIds,
     String? shiftId,
     String? effectiveFrom,
+    bool acknowledgeHistoricalVigence = false,
   }) =>
       _read('bulkChangeShift', () async {
         final json = await _api.bulkChangeShift(
           employeeIds: employeeIds,
           shiftId: shiftId,
           effectiveFrom: effectiveFrom,
+          acknowledgeHistoricalVigence: acknowledgeHistoricalVigence,
         );
         return BulkShiftAssignmentResult.fromJson(json);
       });

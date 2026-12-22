@@ -16,6 +16,6 @@ int toggleWeekdayMask(int mask, int weekdayIndex, bool on) {
   return on ? (mask | bit) : (mask & ~bit);
 }
 
-/// Lun–vie laborables (31), sáb–dom descanso (96); igual que pruebas del backend.
-const defaultWorkingWeekdays = 31;
-const defaultRestWeekdays = 96;
+/// Sin patrón semanal hasta que RRHH lo configure (cuadrícula vacía por defecto).
+const defaultWorkingWeekdays = 0;
+const defaultRestWeekdays = 0;

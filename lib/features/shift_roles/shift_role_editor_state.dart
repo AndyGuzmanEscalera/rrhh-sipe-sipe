@@ -313,4 +313,49 @@ class ShiftRoleEditorDraft {
   }
 
   String newSlotKey() => 'slot-${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Conteo de celdas en el periodo del rol (todas las filas).
+  Map<String, int> planningSummary() {
+    var special = 0;
+    var rest = 0;
+    var unplanned = 0;
+    for (final member in members) {
+      var day = DateTime(validFrom.year, validFrom.month, validFrom.day);
+      final end = DateTime(validTo.year, validTo.month, validTo.day);
+      while (!day.isAfter(end)) {
+        final kind = resolveCellKind(member, day);
+        if (kind == 'rest') {
+          rest++;
+        } else if (kind == 'unplanned') {
+          unplanned++;
+        } else if (kind.startsWith('slot:') || kind == 'work') {
+          special++;
+        }
+        day = day.add(const Duration(days: 1));
+      }
+    }
+    return {
+      'special': special,
+      'rest': rest,
+      'unplanned': unplanned,
+    };
+  }
+
+  int countExceptionsOutsidePeriod(DateTime? newFrom, DateTime? newTo) {
+    final from = newFrom != null
+        ? DateTime(newFrom.year, newFrom.month, newFrom.day)
+        : DateTime(validFrom.year, validFrom.month, validFrom.day);
+    final to = newTo != null
+        ? DateTime(newTo.year, newTo.month, newTo.day)
+        : DateTime(validTo.year, validTo.month, validTo.day);
+    var removed = 0;
+    for (final member in members) {
+      for (final key in member.exceptions.keys) {
+        final day = DateTime.parse(key);
+        final cell = DateTime(day.year, day.month, day.day);
+        if (cell.isBefore(from) || cell.isAfter(to)) removed++;
+      }
+    }
+    return removed;
+  }
 }

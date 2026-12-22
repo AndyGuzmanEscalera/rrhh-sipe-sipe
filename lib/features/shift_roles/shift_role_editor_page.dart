@@ -124,6 +124,94 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     if (!_dirty) setState(() => _dirty = true);
   }
 
+  DateTime _dayOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+
+  void _clampWeekAnchor() {
+    final draft = _draft!;
+    final from = _dayOnly(draft.validFrom);
+    final to = _dayOnly(draft.validTo);
+    if (_weekAnchor.isBefore(from) || _weekAnchor.isAfter(to)) {
+      _weekAnchor = from;
+    }
+  }
+
+  void _syncPeriod({DateTime? from, DateTime? to}) {
+    final draft = _draft!;
+    if (from != null) {
+      draft.validFrom = _dayOnly(from);
+      if (draft.validFrom.isAfter(draft.validTo)) {
+        draft.validTo = draft.validFrom;
+      }
+    }
+    if (to != null) {
+      draft.validTo = _dayOnly(to);
+      if (draft.validTo.isBefore(draft.validFrom)) {
+        draft.validFrom = draft.validTo;
+      }
+    }
+  }
+
+  void _trimMemberExceptionsInPeriod({bool notify = false}) {
+    final draft = _draft!;
+    var removed = 0;
+    for (final member in draft.members) {
+      member.validFrom = _dayOnly(draft.validFrom);
+      member.validTo = _dayOnly(draft.validTo);
+      for (final key in member.exceptions.keys.toList()) {
+        final day = _dayOnly(DateTime.parse(key));
+        if (day.isBefore(draft.validFrom) || day.isAfter(draft.validTo)) {
+          member.exceptions.remove(key);
+          removed++;
+        }
+      }
+    }
+    if (notify && removed > 0 && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Se quitaron $removed asignaciones fuera del periodo.')),
+      );
+    }
+  }
+
+  Future<void> _onCampaignPeriodChanged({DateTime? from, DateTime? to}) async {
+    final draft = _draft!;
+    final outside = draft.countExceptionsOutsidePeriod(
+      from != null ? _dayOnly(from) : null,
+      to != null ? _dayOnly(to) : null,
+    );
+    if (outside > 0 && mounted) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Ajustar periodo del rol'),
+          content: Text(
+            'Hay $outside asignación(es) fuera del nuevo periodo. '
+            'Se eliminarán al confirmar. Las demás conservan su fecha.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continuar')),
+          ],
+        ),
+      );
+      if (proceed != true) return;
+    }
+    _syncPeriod(from: from, to: to);
+    _trimMemberExceptionsInPeriod(notify: outside > 0);
+    if (from != null) {
+      _weekAnchor = _dayOnly(from);
+    } else {
+      _clampWeekAnchor();
+    }
+    setState(() => _dirty = true);
+  }
+
+  String _compactShiftHours(String shiftId) {
+    final blocks = _shiftsById[shiftId]?.blocks ?? const [];
+    if (blocks.isEmpty) return '';
+    String short(String raw) => raw.length >= 5 ? raw.substring(0, 5) : raw;
+    return '${short(blocks.first.entry)}–${short(blocks.last.exit)}';
+  }
+
   List<DateTime> get _visibleDays {
     final draft = _draft!;
     final start = _startOfWeek(_weekAnchor);
@@ -225,6 +313,10 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                       '${_draft!.validTo.toIso8601String().split('T').first}'),
                   Text('Funcionarios: ${_draft!.members.length}'),
                   Text('Turnos: ${_draft!.slots.length}'),
+                  Text(
+                    'Asignaciones especiales: ${_draft!.planningSummary()['special']} · '
+                    'Descansos: ${_draft!.planningSummary()['rest']}',
+                  ),
                   const SizedBox(height: 8),
                   if (report['valid'] == true)
                     const Text('Listo para publicar.', style: TextStyle(color: UiColors.success))
@@ -301,12 +393,44 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   Future<void> _publish() async {
     final id = _persistedId;
     if (id == null) return;
+    if (_dirty) await _save();
+    if (!mounted || _dirty) return;
+    await _publishAfterSummary();
+  }
+
+  Future<void> _publishAfterSummary() async {
+    final id = _persistedId;
+    if (id == null) return;
+    final draft = _draft!;
+    final summary = draft.planningSummary();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Publicar rol'),
-        content: const Text(
-          'El rol publicado sustituirá horarios de asistencia en el periodo planificado. ¿Continuar?',
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${draft.name}\n'
+                    '${draft.validFrom.toIso8601String().split('T').first} — '
+                    '${draft.validTo.toIso8601String().split('T').first}'),
+                const SizedBox(height: 8),
+                Text('Funcionarios: ${draft.members.length}'),
+                Text('Horarios en el rol: ${draft.slots.length}'),
+                Text('Asignaciones especiales: ${summary['special']}'),
+                Text('Descansos explícitos: ${summary['rest']}'),
+                Text('Días sin planificación (habitual): ${summary['unplanned']}'),
+                const SizedBox(height: 8),
+                const Text(
+                  'Solo las fechas con turno especial o descanso explícito modifican la asistencia. '
+                  'Fuera del periodo Desde–Hasta el rol no aplica.',
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
@@ -552,10 +676,11 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     }
     final slotKey = _draft!.resolveSlotKeyForCell(member, day);
     final slot = slotKey != null ? _draft!.slotByKey(slotKey) : null;
-    final label = slot?.label ?? 'T';
+    final hours = slot != null ? _compactShiftHours(slot.workShiftId) : '';
+    final label = hours.isNotEmpty ? hours : (slot?.label ?? 'T');
     final color = slotKey != null ? _slotColor(slotKey) : UiColors.textMuted;
     return Chip(
-      label: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+      label: Text(label, style: const TextStyle(color: Colors.white, fontSize: 10)),
       backgroundColor: color,
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
@@ -643,15 +768,8 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                             },
                     ),
                   ),
-                  _dateField('Desde', draft.validFrom, (v) {
-                    draft.validFrom = v;
-                    _weekAnchor = v;
-                    _markDirty();
-                  }),
-                  _dateField('Hasta', draft.validTo, (v) {
-                    draft.validTo = v;
-                    _markDirty();
-                  }),
+                  _dateField('Desde', draft.validFrom, (v) => _onCampaignPeriodChanged(from: v)),
+                  _dateField('Hasta', draft.validTo, (v) => _onCampaignPeriodChanged(to: v)),
                   Chip(label: Text(draft.status)),
                   SizedBox(
                     width: 260,
@@ -690,6 +808,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                     tooltip: 'Semana anterior',
                     onPressed: () => setState(() {
                       _weekAnchor = _weekAnchor.subtract(const Duration(days: 7));
+                      _clampWeekAnchor();
                     }),
                     icon: const Icon(Icons.chevron_left),
                   ),
@@ -703,6 +822,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                     tooltip: 'Semana siguiente',
                     onPressed: () => setState(() {
                       _weekAnchor = _weekAnchor.add(const Duration(days: 7));
+                      _clampWeekAnchor();
                     }),
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -844,7 +964,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
                             draft.slots.add(ShiftRoleEditorSlot(
                               clientKey: draft.newSlotKey(),
                               workShiftId: shift.id,
-                              label: 'Turno ${draft.slots.length + 1}',
+                              label: shift.name,
                             ));
                             _dirty = true;
                           });

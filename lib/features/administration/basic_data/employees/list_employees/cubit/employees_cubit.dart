@@ -100,6 +100,26 @@ class EmployeesCubit extends Cubit<EmployeesState> {
   Future<List<repo.EmployeeAdmin>> employeesMatchingFilters() async =>
       _matching(state.query);
 
+  Future<repo.BulkShiftAssignmentResult?> bulkAssignShift({
+    required List<String> employeeIds,
+    required String? shiftId,
+    required DateTime effectiveFrom,
+    required bool acknowledgeHistoricalVigence,
+  }) async {
+    final attendance = _attendanceRepository;
+    if (attendance == null) return null;
+    final iso = '${effectiveFrom.year.toString().padLeft(4, '0')}-'
+        '${effectiveFrom.month.toString().padLeft(2, '0')}-'
+        '${effectiveFrom.day.toString().padLeft(2, '0')}';
+    final result = await attendance.bulkChangeShift(
+      employeeIds: employeeIds,
+      shiftId: shiftId,
+      effectiveFrom: iso,
+      acknowledgeHistoricalVigence: acknowledgeHistoricalVigence,
+    );
+    return result.when(ok: (value) => value, err: (_) => null);
+  }
+
   void _showPage({required int page, int? pageSize, String? query}) {
     final search = query ?? state.query;
     final size = pageSize ?? state.pageSize;

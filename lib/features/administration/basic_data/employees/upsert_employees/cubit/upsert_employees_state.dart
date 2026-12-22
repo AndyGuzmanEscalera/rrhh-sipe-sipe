@@ -9,6 +9,7 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     this.assignments = const [],
     this.shiftSelection = 'none',
     this.initialShiftSelection = 'none',
+    this.shiftEffectiveFrom,
     this.shiftCatalogAvailable = false,
     this.shiftError = '',
     this.dialogMessage = const DialogMessage.empty(),
@@ -22,7 +23,10 @@ class UpsertEmployeesState extends Equatable implements StatusState {
   final List<repo.EmployeeShiftAssignment> assignments;
   final String shiftSelection;
   final String initialShiftSelection;
+  final DateTime? shiftEffectiveFrom;
   final bool shiftCatalogAvailable;
+
+  bool get shiftAssignmentChanged => shiftSelection != initialShiftSelection;
   final String shiftError;
 
   bool get catalogReady =>
@@ -50,6 +54,8 @@ class UpsertEmployeesState extends Equatable implements StatusState {
     List<repo.EmployeeShiftAssignment>? assignments,
     String? shiftSelection,
     String? initialShiftSelection,
+    DateTime? shiftEffectiveFrom,
+    bool clearShiftEffectiveFrom = false,
     bool? shiftCatalogAvailable,
     String? shiftError,
     DialogMessage? dialogMessage,
@@ -63,6 +69,9 @@ class UpsertEmployeesState extends Equatable implements StatusState {
       assignments: assignments ?? this.assignments,
       shiftSelection: shiftSelection ?? this.shiftSelection,
       initialShiftSelection: initialShiftSelection ?? this.initialShiftSelection,
+      shiftEffectiveFrom: clearShiftEffectiveFrom
+          ? null
+          : (shiftEffectiveFrom ?? this.shiftEffectiveFrom),
       shiftCatalogAvailable: shiftCatalogAvailable ?? this.shiftCatalogAvailable,
       shiftError: shiftError ?? this.shiftError,
       dialogMessage: dialogMessage ?? this.dialogMessage,
@@ -79,6 +88,7 @@ class UpsertEmployeesState extends Equatable implements StatusState {
         assignments,
         shiftSelection,
         initialShiftSelection,
+        shiftEffectiveFrom,
         shiftCatalogAvailable,
         shiftError,
         dialogMessage,

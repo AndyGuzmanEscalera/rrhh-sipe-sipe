@@ -333,7 +333,7 @@ class _FakeAttendanceRepository implements AttendanceRepository {
   @override
   Future<Result<EmployeeShiftSnapshot?, Failure>> changeShift(
       String employeeId, String? shiftId,
-      {String? effectiveFrom}) async {
+      {String? effectiveFrom, bool acknowledgeHistoricalVigence = false}) async {
     lastChangeShiftId = employeeId;
     lastChangeShiftValue = shiftId;
     if (shiftId == null) return const Ok(null);

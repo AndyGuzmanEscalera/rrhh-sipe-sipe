@@ -87,38 +87,58 @@ class _ShiftRoleSlotDialogState extends State<_ShiftRoleSlotDialog> {
                       ),
                     ),
                 ],
-                onChanged: (v) => setState(() => _workShiftId = v ?? _workShiftId),
-              ),
-              const SizedBox(height: 12),
-              const Text('Días laborables del patrón'),
-              Wrap(
-                spacing: 4,
-                children: [
-                  for (var index = 0; index < 7; index++)
-                    FilterChip(
-                      label: Text(shiftRoleWeekdayShort[index]),
-                      selected: (_workingMask & (1 << index)) != 0,
-                      onSelected: (on) => setState(() {
-                        _workingMask = toggleWeekdayMask(_workingMask, index, on);
-                        if (on) _restMask = toggleWeekdayMask(_restMask, index, false);
-                      }),
-                    ),
-                ],
+                onChanged: (v) => setState(() {
+                  _workShiftId = v ?? _workShiftId;
+                  final shift = shifts.firstWhere((s) => s.id == _workShiftId);
+                  if (_labelController.text.trim().isEmpty) {
+                    _labelController.text = shift.name;
+                  }
+                }),
               ),
               const SizedBox(height: 8),
-              const Text('Descansos del patrón'),
-              Wrap(
-                spacing: 4,
+              ExpansionTile(
+                title: const Text('Patrón semanal (opcional)'),
+                subtitle: const Text(
+                  'Vacío por defecto: asigne en la cuadrícula solo las fechas necesarias.',
+                ),
                 children: [
-                  for (var index = 0; index < 7; index++)
-                    FilterChip(
-                      label: Text(shiftRoleWeekdayShort[index]),
-                      selected: (_restMask & (1 << index)) != 0,
-                      onSelected: (on) => setState(() {
-                        _restMask = toggleWeekdayMask(_restMask, index, on);
-                        if (on) _workingMask = toggleWeekdayMask(_workingMask, index, false);
-                      }),
-                    ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Días laborables del patrón'),
+                  ),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      for (var index = 0; index < 7; index++)
+                        FilterChip(
+                          label: Text(shiftRoleWeekdayShort[index]),
+                          selected: (_workingMask & (1 << index)) != 0,
+                          onSelected: (on) => setState(() {
+                            _workingMask = toggleWeekdayMask(_workingMask, index, on);
+                            if (on) _restMask = toggleWeekdayMask(_restMask, index, false);
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Descansos del patrón'),
+                  ),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      for (var index = 0; index < 7; index++)
+                        FilterChip(
+                          label: Text(shiftRoleWeekdayShort[index]),
+                          selected: (_restMask & (1 << index)) != 0,
+                          onSelected: (on) => setState(() {
+                            _restMask = toggleWeekdayMask(_restMask, index, on);
+                            if (on) _workingMask = toggleWeekdayMask(_workingMask, index, false);
+                          }),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ],

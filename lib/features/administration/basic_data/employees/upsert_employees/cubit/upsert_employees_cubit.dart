@@ -28,7 +28,21 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
   final repo.AttendanceRepository? _attendanceRepository;
   String? _createdEmployeeId;
 
-  void selectShift(String value) => emit(state.copyWith(shiftSelection: value));
+  void selectShift(String value) {
+    final today = DateTime.now();
+    final day = DateTime(today.year, today.month, today.day);
+    emit(state.copyWith(
+      shiftSelection: value,
+      shiftEffectiveFrom: value == state.initialShiftSelection ? null : day,
+      clearShiftEffectiveFrom: value == state.initialShiftSelection,
+    ));
+  }
+
+  void setShiftEffectiveFrom(DateTime value) {
+    emit(state.copyWith(
+      shiftEffectiveFrom: DateTime(value.year, value.month, value.day),
+    ));
+  }
 
   Future<void> init({repo.EmployeeAdmin? editing}) async {
     final unitsResult = await _catalog<repo.OrganizationalUnitAdmin>(
@@ -177,6 +191,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     String? email,
     String? phone,
     String? contractType,
+    bool acknowledgeHistoricalVigence = false,
   }) async {
     if (isClosed || state.generalStatus == GeneralStatus.loading) return;
     emit(
@@ -206,8 +221,11 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     await result.when(
       ok: (employee) async {
         _createdEmployeeId = employee.id;
-        final shiftMessage = await _persistShiftIfNeeded(employee.id,
-            isCreate: createdId == null);
+        final shiftMessage = await _persistShiftIfNeeded(
+          employee.id,
+          isCreate: createdId == null,
+          acknowledgeHistoricalVigence: acknowledgeHistoricalVigence,
+        );
         if (isClosed) return;
         if (shiftMessage != null) {
           emit(
@@ -257,6 +275,7 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     String? email,
     String? phone,
     String? contractType,
+    bool acknowledgeHistoricalVigence = false,
   }) async {
     if (isClosed || state.generalStatus == GeneralStatus.loading) return;
     emit(
@@ -285,7 +304,10 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
     if (isClosed) return;
     await result.when(
       ok: (_) async {
-        final shiftMessage = await _persistShiftIfNeeded(entity.id);
+        final shiftMessage = await _persistShiftIfNeeded(
+          entity.id,
+          acknowledgeHistoricalVigence: acknowledgeHistoricalVigence,
+        );
         if (isClosed) return;
         if (shiftMessage != null) {
           emit(
@@ -327,14 +349,33 @@ class UpsertEmployeesCubit extends Cubit<UpsertEmployeesState> {
   }
 
   Future<String?> _persistShiftIfNeeded(String employeeId,
-      {bool isCreate = false}) async {
+      {bool isCreate = false, bool acknowledgeHistoricalVigence = false}) async {
     final attendance = _attendanceRepository;
     if (attendance == null || !state.shiftCatalogAvailable) return null;
-    if (state.shiftSelection == state.initialShiftSelection) return null;
+    if (!state.shiftAssignmentChanged) return null;
 
     final removing = state.shiftSelection == employeeShiftNoneValue;
     final shiftId = removing ? null : state.shiftSelection;
-    final result = await attendance.changeShift(employeeId, shiftId);
+    final effective = state.shiftEffectiveFrom;
+    final today = DateTime.now();
+    final todayDay = DateTime(today.year, today.month, today.day);
+    String? effectiveIso;
+    var acknowledge = acknowledgeHistoricalVigence;
+    if (effective != null) {
+      final day = DateTime(effective.year, effective.month, effective.day);
+      effectiveIso =
+          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+      if (day.isBefore(todayDay) && !acknowledge) {
+        return '__shift_historical_vigence__';
+      }
+      if (day.isBefore(todayDay)) acknowledge = true;
+    }
+    final result = await attendance.changeShift(
+      employeeId,
+      shiftId,
+      effectiveFrom: effectiveIso,
+      acknowledgeHistoricalVigence: acknowledge,
+    );
     return result.when(
       ok: (persisted) {
         final expected = shiftId;

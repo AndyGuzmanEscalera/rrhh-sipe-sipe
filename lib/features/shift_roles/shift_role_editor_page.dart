@@ -734,6 +734,13 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
         body: Column(
           children: [
             Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                '1 Datos del rol · 2 Horarios del catálogo · 3 Funcionarios y cuadrícula',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: UiColors.textSecondary),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Wrap(
                 spacing: 12,

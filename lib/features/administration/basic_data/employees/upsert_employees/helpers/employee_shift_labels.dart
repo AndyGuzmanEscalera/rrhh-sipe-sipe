@@ -72,8 +72,13 @@ int daysWithoutShiftAssignment({
 String? employeeShiftEffectiveFromHint({
   required String shiftSelection,
   required String initialShiftSelection,
+  DateTime? effectiveFrom,
 }) {
   if (shiftSelection == initialShiftSelection) return null;
+  if (effectiveFrom != null) {
+    final iso = effectiveFrom.toIso8601String().split('T').first;
+    return 'Vigencia del cambio: $iso.';
+  }
   if (shiftSelection == employeeShiftNoneValue &&
       initialShiftSelection == employeeShiftNoneValue) {
     return null;

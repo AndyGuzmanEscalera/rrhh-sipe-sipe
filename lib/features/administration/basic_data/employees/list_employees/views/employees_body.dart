@@ -1,6 +1,7 @@
 import 'package:rrhh_sipe_sipe/shared/widgets/searchable_list_toolbar.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 import 'package:rrhh_sipe_sipe/core/auth/permissions.dart';
+import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/list_employees/widgets/employee_shift_bulk_dialog.dart';
 import 'package:rrhh_sipe_sipe/core/util/enums.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/list_employees/cubit/employees_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/administration/common/admin_logical_delete_dialog.dart';
@@ -22,6 +23,7 @@ class EmployeesBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<AppSessionCubit>().state.userSession;
     final canManage = hasPermission(session, Permissions.employeesManage);
+    final canAssignShifts = hasPermission(session, Permissions.attendanceManage);
     final cubit = context.read<EmployeesCubit>();
 
     return Padding(
@@ -32,6 +34,31 @@ class EmployeesBody extends StatelessWidget {
             title: 'Funcionarios',
             subtitle: 'Personal institucional vinculado al sistema',
             actions: [
+              if (canAssignShifts)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    showEmployeeShiftBulkAssignDialog(
+                      context: context,
+                      shifts: context.read<EmployeesCubit>().state.shiftCatalog,
+                      loadEmployeeIds: () async =>
+                          (await cubit.employeesMatchingFilters()).map((e) => e.id).toList(),
+                      runBulk: ({
+                        required employeeIds,
+                        required shiftId,
+                        required effectiveFrom,
+                        required acknowledgeHistoricalVigence,
+                      }) =>
+                          cubit.bulkAssignShift(
+                        employeeIds: employeeIds,
+                        shiftId: shiftId,
+                        effectiveFrom: effectiveFrom,
+                        acknowledgeHistoricalVigence: acknowledgeHistoricalVigence,
+                      ),
+                    ).then((_) => cubit.get());
+                  },
+                  icon: const Icon(Icons.schedule_outlined),
+                  label: const Text('Asignar turno (filtros)'),
+                ),
               if (canManage)
                 ElevatedButton.icon(
                   onPressed: () {

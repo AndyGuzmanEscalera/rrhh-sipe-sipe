@@ -11,6 +11,7 @@ import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/list
 import 'package:rrhh_sipe_sipe/core/theme/ui_colors.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/cubit/upsert_employees_cubit.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/employee_shift_labels.dart';
+import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/employee_shift_vigence_ui.dart';
 import 'package:rrhh_sipe_sipe/features/administration/basic_data/employees/upsert_employees/helpers/upsert_employees_inherited.dart';
 import 'package:rrhh_sipe_sipe/injection/injection_bloc.dart';
 import 'package:rrhh_sipe_sipe/shared/widgets/app_form_dialog.dart';
@@ -91,7 +92,6 @@ class UpsertEmployeesView extends StatelessWidget {
         ],
         child: FullWidgetGeneric(
           onInit: () {
-            final session = context.read<AppSessionCubit?>()?.state.userSession;
             if (inherited.typeOperation == TypeOperation.create) {
               inherited.clear();
               upsertCubit.init();
@@ -212,6 +212,7 @@ class UpsertEmployeesBody extends StatelessWidget {
         final shiftEffectiveHint = employeeShiftEffectiveFromHint(
           shiftSelection: state.shiftSelection,
           initialShiftSelection: state.initialShiftSelection,
+          effectiveFrom: state.shiftEffectiveFrom,
         );
         final shiftOptions = employeeShiftDropdownOptions(
           catalog: state.shifts,
@@ -229,7 +230,7 @@ class UpsertEmployeesBody extends StatelessWidget {
           maxWidth: 540,
           isLoading: isLoading,
           submitLabel: isCreate ? 'Registrar' : 'Guardar',
-          onSubmit: () {
+          onSubmit: () async {
             final validResult = inherited.valid();
             if (!validResult.isPassed) return;
 
@@ -238,10 +239,24 @@ class UpsertEmployeesBody extends StatelessWidget {
             if (unitId == null || positionId == null) return;
 
             final shiftValue = inherited.shift.get() ?? employeeShiftNoneValue;
-            upsertCubit.selectShift(shiftValue);
+            if (upsertCubit.state.shiftSelection != shiftValue) {
+              upsertCubit.selectShift(shiftValue);
+            }
+            var acknowledgeHistorical = false;
+            final effective = upsertCubit.state.shiftEffectiveFrom;
+            if (upsertCubit.state.shiftAssignmentChanged &&
+                effective != null &&
+                employeeShiftIsHistoricalDate(effective)) {
+              acknowledgeHistorical = await confirmEmployeeShiftHistoricalVigence(
+                context,
+                effectiveFrom: effective,
+                assigning: shiftValue != employeeShiftNoneValue,
+              );
+              if (!acknowledgeHistorical) return;
+            }
 
             if (isCreate) {
-              upsertCubit.save(
+              await upsertCubit.save(
                 firstName: inherited.firstName.getValue(),
                 lastName: inherited.lastName.getValue(),
                 documentNumber: inherited.document.getValue(),
@@ -250,10 +265,11 @@ class UpsertEmployeesBody extends StatelessWidget {
                 email: inherited.email.getValue(),
                 phone: inherited.phone.getValue(),
                 contractType: inherited.contractType.get(),
+                acknowledgeHistoricalVigence: acknowledgeHistorical,
               );
             } else {
               if (selected == null) return;
-              upsertCubit.update(
+              await upsertCubit.update(
                 entity: selected,
                 firstName: inherited.firstName.getValue(),
                 lastName: inherited.lastName.getValue(),
@@ -263,6 +279,7 @@ class UpsertEmployeesBody extends StatelessWidget {
                 email: inherited.email.getValue(),
                 phone: inherited.phone.getValue(),
                 contractType: inherited.contractType.get(),
+                acknowledgeHistoricalVigence: acknowledgeHistorical,
               );
             }
           },
@@ -351,6 +368,31 @@ class UpsertEmployeesBody extends StatelessWidget {
                           color: UiColors.primary,
                         ),
                       ),
+                    ),
+                  if (state.shiftAssignmentChanged)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Vigente desde', style: TextStyle(fontSize: 13)),
+                      subtitle: Text(
+                        state.shiftEffectiveFrom?.toIso8601String().split('T').first ??
+                            DateTime.now().toIso8601String().split('T').first,
+                      ),
+                      trailing: const Icon(Icons.calendar_today_outlined, size: 20),
+                      onTap: isLoading
+                          ? null
+                          : () async {
+                              final initial = state.shiftEffectiveFrom ?? DateTime.now();
+                              final picked = await showDatePicker(
+                                context: context,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2100),
+                                initialDate: initial,
+                              );
+                              if (picked != null) {
+                                upsertCubit.setShiftEffectiveFrom(picked);
+                              }
+                            },
                     ),
                   if (shiftEffectiveHint != null)
                     Padding(

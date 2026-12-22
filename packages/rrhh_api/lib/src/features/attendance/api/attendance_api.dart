@@ -193,6 +193,13 @@ class AttendanceApi {
       _api.put(Endpoints.shiftRole(id),
           data: payload, operation: 'shiftRoles.update');
 
+  Future<Map<String, dynamic>> amendShiftRole(
+    String id,
+    Map<String, Object?> payload,
+  ) =>
+      _api.post('${Endpoints.shiftRole(id)}/amend',
+          data: payload, operation: 'shiftRoles.amend');
+
   Future<Map<String, dynamic>> publishShiftRole(String id) =>
       _api.post('${Endpoints.shiftRole(id)}/publish',
           operation: 'shiftRoles.publish');

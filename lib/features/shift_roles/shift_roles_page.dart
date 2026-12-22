@@ -74,13 +74,23 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
           ))
       .toList();
 
-  Future<void> _openEditor({String? campaignId}) async {
-    final saved = await showShiftRoleEditorDialog(context, campaignId: campaignId);
+  Future<void> _openEditor({String? campaignId, bool amendPublished = false}) async {
+    final saved = await showShiftRoleEditorDialog(
+      context,
+      campaignId: campaignId,
+      amendPublished: amendPublished,
+    );
     if (!mounted) return;
     await _load();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('El rol se guardó o publicó correctamente.')),
+        SnackBar(
+          content: Text(
+            amendPublished
+                ? 'La modificación del rol publicado se aplicó correctamente.'
+                : 'El rol se guardó o publicó correctamente.',
+          ),
+        ),
       );
     }
   }
@@ -184,6 +194,10 @@ class _ShiftRolesCatalogState extends State<_ShiftRolesCatalog> {
                 canManage: _canManage,
                 onAction: _load,
                 onOpen: () => _openEditor(campaignId: row['id'] as String),
+                onAmendPublished: () => _openEditor(
+                  campaignId: row['id'] as String,
+                  amendPublished: true,
+                ),
                 repository: _repository,
               )),
       ],
@@ -197,6 +211,7 @@ class _RoleCard extends StatelessWidget {
     required this.canManage,
     required this.onAction,
     required this.onOpen,
+    required this.onAmendPublished,
     required this.repository,
   });
 
@@ -204,6 +219,7 @@ class _RoleCard extends StatelessWidget {
   final bool canManage;
   final VoidCallback onAction;
   final VoidCallback onOpen;
+  final VoidCallback onAmendPublished;
   final AttendanceRepository repository;
 
   Future<void> _duplicateWithDates(BuildContext context) async {
@@ -380,6 +396,8 @@ class _RoleCard extends StatelessWidget {
                             await _confirmCancel(context, id);
                           case 'duplicate':
                             await _duplicateWithDates(context);
+                          case 'amend':
+                            onAmendPublished();
                         }
                       },
                       itemBuilder: (context) => [
@@ -388,8 +406,13 @@ class _RoleCard extends StatelessWidget {
                           const PopupMenuItem(value: 'publish', child: Text('Publicar')),
                         ],
                         const PopupMenuItem(value: 'duplicate', child: Text('Duplicar')),
-                        if (status == 'published')
+                        if (status == 'published') ...[
+                          const PopupMenuItem(
+                            value: 'amend',
+                            child: Text('Modificar rol publicado'),
+                          ),
                           const PopupMenuItem(value: 'cancel', child: Text('Anular rol')),
+                        ],
                       ],
                     ),
                 ],

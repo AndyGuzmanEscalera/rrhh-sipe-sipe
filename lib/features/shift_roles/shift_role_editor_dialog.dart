@@ -6,6 +6,7 @@ import 'shift_role_editor_page.dart';
 Future<bool?> showShiftRoleEditorDialog(
   BuildContext context, {
   String? campaignId,
+  bool amendPublished = false,
 }) {
   final media = MediaQuery.sizeOf(context);
   final width = media.width > 1240 ? 1200.0 : (media.width - 32).clamp(320.0, 1200.0);
@@ -24,6 +25,7 @@ Future<bool?> showShiftRoleEditorDialog(
         child: ShiftRoleEditorPage(
           campaignId: campaignId,
           embeddedInDialog: true,
+          amendPublished: amendPublished,
         ),
       ),
     ),

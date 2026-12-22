@@ -18,11 +18,14 @@ class ShiftRoleEditorPage extends StatefulWidget {
     super.key,
     this.campaignId,
     this.embeddedInDialog = false,
+    this.amendPublished = false,
   });
 
   final String? campaignId;
   /// Si es true, el editor vive dentro de [showShiftRoleEditorDialog] (sin ruta aparte).
   final bool embeddedInDialog;
+  /// Modificación atómica de un rol ya publicado (requiere motivo al confirmar).
+  final bool amendPublished;
 
   @override
   State<ShiftRoleEditorPage> createState() => _ShiftRoleEditorPageState();
@@ -49,7 +52,15 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   bool _catalogLoading = false;
   late final ControllerFieldDropdown<WorkShift> _shiftDropdownController;
 
-  bool get _readOnly => _draft?.status != 'draft';
+  bool get _amendMode =>
+      widget.amendPublished && _draft?.status == 'published';
+
+  bool get _readOnly {
+    final status = _draft?.status;
+    if (status == 'cancelled') return true;
+    if (_amendMode) return false;
+    return status != 'draft';
+  }
   bool get _canPublishDraft {
     final draft = _draft;
     if (draft == null || _readOnly) return false;
@@ -653,6 +664,93 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
     );
   }
 
+  Future<void> _reviewAndAmend() async {
+    final id = _persistedId;
+    final draft = _draft;
+    if (id == null || draft == null || !_amendMode) return;
+    final contractErrors = draft.payloadContractErrors();
+    if (contractErrors.isNotEmpty) {
+      _snack(contractErrors.first, danger: true);
+      return;
+    }
+    final summary = draft.planningSummary();
+    final reasonCtl = TextEditingController();
+    final confirmed = await _overlayDialog<bool>(
+      (context) => AlertDialog(
+        title: const Text('Confirmar modificación'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'La planificación publicada actual sigue vigente hasta confirmar. '
+                  'El cambio es atómico y queda en auditoría; no se alteran marcaciones ni papeletas.',
+                ),
+                const SizedBox(height: 12),
+                Text('${draft.name}\n${RrhhFormat.periodo(draft.validFrom, draft.validTo)}'),
+                Text('Funcionarios: ${draft.members.length}'),
+                Text('Asignaciones especiales: ${summary['special']}'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtl,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo de la modificación',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  maxLength: 2000,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (reasonCtl.text.trim().length < 5) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Indique el motivo (mínimo 5 caracteres).')),
+                );
+                return;
+              }
+              Navigator.pop(context, true);
+            },
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    final reason = reasonCtl.text.trim();
+    reasonCtl.dispose();
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    final payload = {
+      ...draft.toPayload(),
+      'modification_reason': reason,
+    };
+    final amendResult = await _repository.amendShiftRole(id, payload);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    amendResult.when(
+      ok: (data) {
+        setState(() {
+          _dirty = false;
+          _draft = ShiftRoleEditorDraft.fromDetail(data);
+        });
+        _snack('Modificación aplicada. La asistencia se recalcula al consultar informes.');
+        if (widget.embeddedInDialog) {
+          Navigator.of(context).pop(true);
+        }
+      },
+      err: (failure) => _snack(failure.message, danger: true),
+    );
+  }
+
   Future<void> _exportPdf() async {
     final draft = _draft;
     if (draft == null) return;
@@ -1008,6 +1106,7 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   String get _titleLabel {
     final draft = _draft;
     if (draft == null) return 'Rol de turno';
+    if (_amendMode) return 'Modificar rol publicado';
     if (_readOnly) {
       return draft.status == 'published' ? 'Consultar rol publicado' : 'Consultar rol';
     }
@@ -1090,6 +1189,40 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   }
 
   Widget _buildFooterActions() {
+  if (_amendMode) {
+      return Material(
+        elevation: 4,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          if (!_dirty) {
+                            Navigator.of(context).pop(false);
+                            return;
+                          }
+                          if (await _confirmDiscard() && mounted) {
+                            Navigator.of(context).pop(false);
+                          }
+                        },
+                  child: const Text('Cancelar'),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: (_busy || !_dirty) ? null : _reviewAndAmend,
+                  child: const Text('Aplicar modificación'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       elevation: 4,
       child: SafeArea(

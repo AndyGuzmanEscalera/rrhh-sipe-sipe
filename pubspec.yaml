@@ -1,7 +1,7 @@
 name: rrhh_sipe_sipe
 description: Sistema de Recursos Humanos GAM Sipe Sipe.
 publish_to: 'none'
-version: 1.0.34+1
+version: 1.0.35+1
 
 environment:
   sdk: '>=3.4.4 <4.0.0'
@@ -41,3 +41,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+    - assets/fonts/NotoSans-Regular.ttf
+    - assets/fonts/NotoSans-Bold.ttf

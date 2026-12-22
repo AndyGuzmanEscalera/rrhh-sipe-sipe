@@ -205,6 +205,15 @@ class AttendanceRepository {
       _read('updateShiftRole',
           () async => await _api.updateShiftRole(id, payload));
 
+  Future<Result<Map<String, dynamic>, Failure>> amendShiftRole(
+    String id,
+    Map<String, Object?> payload,
+  ) =>
+      _read(
+        'amendShiftRole',
+        () async => await _api.amendShiftRole(id, payload),
+      );
+
   // ------------------------------------------------------------------
   // Calendario institucional (jornadas especiales por fecha)
   // ------------------------------------------------------------------

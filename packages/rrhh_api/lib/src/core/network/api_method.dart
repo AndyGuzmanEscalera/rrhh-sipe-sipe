@@ -534,6 +534,21 @@ class ApiMethod {
           return detail['message']?.toString().trim() ??
               'Revise los campos de la solicitud.';
         }
+        if (code == 'shift_role_validation_failed') {
+          final base =
+              detail['message']?.toString().trim() ?? 'Revise los conflictos.';
+          final errors = detail['errors'];
+          if (errors is List && errors.isNotEmpty) {
+            final lines = errors
+                .whereType<Map>()
+                .map(_validationMessage)
+                .where((m) => m.isNotEmpty)
+                .take(4)
+                .join('\n');
+            if (lines.isNotEmpty) return '$base\n$lines';
+          }
+          return base;
+        }
         if (isServerError) return serverError;
         final apiMessage = detail['message']?.toString().trim();
         if (apiMessage != null && apiMessage.isNotEmpty) {

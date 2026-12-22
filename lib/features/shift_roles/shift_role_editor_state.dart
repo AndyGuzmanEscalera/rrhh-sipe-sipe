@@ -1,4 +1,25 @@
+import 'dart:math';
+
 import 'shift_role_weekdays.dart';
+
+/// Formato exigido por la API en `target_slot_id`, `work_shift_id` y `employee_id_external`.
+final RegExp shiftRoleUuidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+);
+
+bool isShiftRoleUuid(String value) => shiftRoleUuidPattern.hasMatch(value);
+
+String newShiftRoleClientKey() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  String hex(int from, int to) => bytes
+      .sublist(from, to)
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
+}
 
 class ShiftRoleCellOverride {
   const ShiftRoleCellOverride({
@@ -262,6 +283,61 @@ class ShiftRoleEditorDraft {
     }
   }
 
+  /// Errores de contrato antes de llamar a la API (evita 422 genérico `invalid_request`).
+  List<String> payloadContractErrors() {
+    final errors = <String>[];
+    if (name.trim().isEmpty) {
+      errors.add('Indique el nombre del rol.');
+    }
+    if (validTo.isBefore(validFrom)) {
+      errors.add('La fecha «Hasta» debe ser igual o posterior a «Desde».');
+    }
+    for (final slot in slots) {
+      if (!isShiftRoleUuid(slot.workShiftId)) {
+        errors.add('El horario seleccionado no tiene un identificador válido.');
+        break;
+      }
+      if (slot.serverId == null && !isShiftRoleUuid(slot.clientKey)) {
+        errors.add(
+          'La referencia interna del turno no es válida; vuelva a seleccionar el horario.',
+        );
+        break;
+      }
+    }
+    for (final member in members) {
+      if (!isShiftRoleUuid(member.employeeId)) {
+        errors.add('Un funcionario seleccionado no tiene un identificador válido.');
+        break;
+      }
+      for (final entry in member.exceptions.entries) {
+        final override = entry.value;
+        if (override.isEmpty) continue;
+        if (override.isRest || override.isUnplanned) continue;
+        if (override.targetSlotKey == null) continue;
+        final targetId = _exceptionTargetSlotIdForApi(override);
+        if (targetId == null || !isShiftRoleUuid(targetId)) {
+          errors.add(
+            'La celda del ${entry.key} tiene un horario especial con referencia inválida.',
+          );
+        }
+      }
+    }
+    return errors;
+  }
+
+  String? _exceptionTargetSlotIdForApi(ShiftRoleCellOverride override) {
+    if (override.isRest || override.isUnplanned || override.targetSlotKey == null) {
+      return null;
+    }
+    final key = override.targetSlotKey!;
+    final slot = slotByKey(key);
+    final serverId = slot?.serverId;
+    if (serverId != null && isShiftRoleUuid(serverId)) return serverId;
+    if (isShiftRoleUuid(key)) return key;
+    if (slot != null && isShiftRoleUuid(slot.clientKey)) return slot.clientKey;
+    return null;
+  }
+
   Map<String, Object?> toPayload() {
     final slotMembers = <String, List<Map<String, Object?>>>{};
     for (final slot in slots) {
@@ -275,13 +351,10 @@ class ShiftRoleEditorDraft {
         'valid_from': member.validFrom.toIso8601String().split('T').first,
         'valid_to': member.validTo.toIso8601String().split('T').first,
         'exceptions': member.exceptions.entries
+            .where((entry) => !entry.value.isEmpty)
             .map((entry) {
               final override = entry.value;
-              String? targetSlotId;
-              if (override.targetSlotKey != null) {
-                final slot = slotByKey(override.targetSlotKey!);
-                targetSlotId = slot?.serverId ?? override.targetSlotKey;
-              }
+              final targetSlotId = _exceptionTargetSlotIdForApi(override);
               return {
                 'date': entry.key,
                 'is_rest': override.isRest,
@@ -314,7 +387,7 @@ class ShiftRoleEditorDraft {
     };
   }
 
-  String newSlotKey() => 'slot-${DateTime.now().microsecondsSinceEpoch}';
+  String newSlotKey() => newShiftRoleClientKey();
 
   /// Conteo de celdas en el periodo del rol (todas las filas).
   Map<String, int> planningSummary() {

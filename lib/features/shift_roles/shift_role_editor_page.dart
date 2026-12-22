@@ -436,8 +436,9 @@ class _ShiftRoleEditorPageState extends State<ShiftRoleEditorPage> {
   Future<bool> _save({bool closeOnSuccess = true}) async {
     if (_busy) return false;
     final draft = _draft!;
-    if (draft.name.trim().isEmpty) {
-      _snack('Indique el nombre del rol.', danger: true);
+    final contractErrors = draft.payloadContractErrors();
+    if (contractErrors.isNotEmpty) {
+      _snack(contractErrors.first, danger: true);
       return false;
     }
     setState(() => _busy = true);

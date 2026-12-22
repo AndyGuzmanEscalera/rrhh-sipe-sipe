@@ -530,6 +530,10 @@ class ApiMethod {
         if (code == 'permission_denied') {
           return 'No tiene permisos para esta operación.';
         }
+        if (code == 'invalid_request') {
+          return detail['message']?.toString().trim() ??
+              'Revise los campos de la solicitud.';
+        }
         if (isServerError) return serverError;
         final apiMessage = detail['message']?.toString().trim();
         if (apiMessage != null && apiMessage.isNotEmpty) {
@@ -575,6 +579,15 @@ class ApiMethod {
       'name': 'Nombre',
       'role_codes': 'Roles',
       'mayor_display_name': 'Nombre del titular ejecutivo',
+      'work_shift_id': 'Horario',
+      'employee_id_external': 'Funcionario',
+      'target_slot_id': 'Turno planificado',
+      'valid_from': 'Vigencia desde',
+      'valid_to': 'Vigencia hasta',
+      'client_key': 'Referencia del turno',
+      'slots': 'Turnos',
+      'members': 'Funcionarios',
+      'exceptions': 'Planificación por fecha',
     };
     final location = error['loc'];
     final field =

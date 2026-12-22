@@ -62,8 +62,8 @@ class ShiftRoleEditorDraft {
     this.status = 'draft',
     List<ShiftRoleEditorSlot>? slots,
     List<ShiftRoleEditorMember>? members,
-  })  : slots = slots ?? [],
-        members = members ?? [];
+  })  : slots = List<ShiftRoleEditorSlot>.of(slots ?? []),
+        members = List<ShiftRoleEditorMember>.of(members ?? []);
 
   String? campaignId;
   String name;
@@ -84,7 +84,8 @@ class ShiftRoleEditorDraft {
       name: '',
       validFrom: from,
       validTo: to,
-      slots: slots ?? const [],
+      slots: slots ?? <ShiftRoleEditorSlot>[],
+      members: <ShiftRoleEditorMember>[],
     );
   }
 

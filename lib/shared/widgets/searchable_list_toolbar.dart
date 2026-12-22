@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:rrhh_sipe_sipe/core/l10n/rrhh_format.dart';
+
 import '../employees/employee_search_normalize.dart';
 
 bool matchesListSearch(String query, Iterable<Object?> fields) {
@@ -96,7 +98,8 @@ class _SearchableListToolbarState extends State<SearchableListToolbar> {
           if (widget.count != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('${widget.count} resultados',
+              child: Text(
+                  RrhhFormat.plural(widget.count!, 'resultado', 'resultados'),
                   style: Theme.of(context).textTheme.bodySmall),
             ),
         ],

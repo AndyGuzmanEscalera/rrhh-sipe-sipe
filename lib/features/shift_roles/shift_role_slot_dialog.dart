@@ -62,7 +62,7 @@ class _ShiftRoleSlotDialogState extends State<_ShiftRoleSlotDialog> {
       _workShiftId = shifts.first.id;
     }
     return AlertDialog(
-      title: const Text('Turno participante'),
+      title: const Text('Horario en el rol'),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -71,7 +71,7 @@ class _ShiftRoleSlotDialogState extends State<_ShiftRoleSlotDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
-                decoration: const InputDecoration(labelText: 'Etiqueta en el rol'),
+                decoration: const InputDecoration(labelText: 'Nombre visible en la cuadrícula'),
                 controller: _labelController,
               ),
               const SizedBox(height: 8),
@@ -97,9 +97,9 @@ class _ShiftRoleSlotDialogState extends State<_ShiftRoleSlotDialog> {
               ),
               const SizedBox(height: 8),
               ExpansionTile(
-                title: const Text('Patrón semanal (opcional)'),
+                title: const Text('Repetir horario semanalmente'),
                 subtitle: const Text(
-                  'Vacío por defecto: asigne en la cuadrícula solo las fechas necesarias.',
+                  'Opcional. Sin días seleccionados, planifique fecha por fecha en la cuadrícula.',
                 ),
                 children: [
                   const Align(

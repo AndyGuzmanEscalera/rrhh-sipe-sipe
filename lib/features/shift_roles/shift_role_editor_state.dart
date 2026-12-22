@@ -75,15 +75,16 @@ class ShiftRoleEditorDraft {
   final List<ShiftRoleEditorSlot> slots;
   final List<ShiftRoleEditorMember> members;
 
-  static ShiftRoleEditorDraft empty({required List<ShiftRoleEditorSlot> slots}) {
+  static ShiftRoleEditorDraft empty({List<ShiftRoleEditorSlot>? slots}) {
     final today = DateTime.now();
     final from = DateTime(today.year, today.month, today.day);
-    final to = from.add(const Duration(days: 13));
+    // Periodo corto por defecto (5 días inclusivos); el usuario ajusta en el formulario.
+    final to = from.add(const Duration(days: 4));
     return ShiftRoleEditorDraft(
       name: '',
       validFrom: from,
       validTo: to,
-      slots: slots,
+      slots: slots ?? const [],
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:rrhh_sipe_sipe/injection/injection.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:url_strategy/url_strategy.dart';
 
 /// Bootstrap entry point.
@@ -17,6 +18,7 @@ import 'package:url_strategy/url_strategy.dart';
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
+  await initializeDateFormatting('es');
 
   await injectDependencies();
 

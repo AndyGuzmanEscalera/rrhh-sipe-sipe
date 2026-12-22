@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:rrhh_repository/rrhh_repository.dart';
 
+import '../../core/l10n/rrhh_format.dart';
 import 'shift_role_editor_state.dart';
-import 'shift_role_weekdays.dart';
 
 typedef ShiftRoleCellBuilder = Widget Function(ShiftRoleEditorMember member, DateTime day);
 
@@ -35,7 +35,7 @@ class ShiftRolePlanningGrid extends StatelessWidget {
   final void Function(ShiftRoleEditorMember member, DateTime day) onCellTap;
 
   static const _nameWidth = 220.0;
-  static const _colWidth = 72.0;
+  static const _colWidth = 88.0;
   static const _headerHeight = 40.0;
   static const _rowHeight = 44.0;
 
@@ -69,15 +69,29 @@ class ShiftRolePlanningGrid extends StatelessWidget {
                             width: _colWidth,
                             child: InkWell(
                               onTap: readOnly ? null : () => onToggleDay(day),
-                              child: Center(
-                                child: Text(
-                                  '${shiftRoleWeekdayShort[day.weekday - 1]}\n${day.day}',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontWeight: selectedDays.contains(
-                                            day.toIso8601String().split('T').first)
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: RrhhFormat.esFinDeSemana(day)
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest
+                                          .withOpacity(0.6)
+                                      : null,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    RrhhFormat.encabezadoDia(day),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontWeight: selectedDays.contains(
+                                              day.toIso8601String().split('T').first)
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      fontSize: 12,
+                                      color: RrhhFormat.esFinDeSemana(day)
+                                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ),
